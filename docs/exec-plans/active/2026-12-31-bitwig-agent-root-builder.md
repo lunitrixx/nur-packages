@@ -1,7 +1,7 @@
 # bitwig-agent: build and test independent of the build user
 
 Agent profile: claude-haiku
-Status: queued
+Status: running
 
 ## 1. Goal and non-goals
 
