@@ -15,13 +15,19 @@ README = ROOT / "README.md"
 START = "<!-- packages:start -->"
 END = "<!-- packages:end -->"
 
-# Evaluated per package; no package is built.
+# Evaluated per package; no package is built. meta.license is one licence or a
+# list of them: a list is shown with " AND ", because every listed licence applies.
 EXTRACT = """
 pkgs: builtins.mapAttrs (name: pkg: {
   type = pkg.passthru.packageType or "";
   version = pkg.version or "";
   description = pkg.meta.description or "";
-  license = pkg.meta.license.spdxId or pkg.meta.license.shortName or "";
+  license =
+    let
+      licenses = pkg.meta.license or [ ];
+      list = if builtins.isList licenses then licenses else [ licenses ];
+    in
+    builtins.concatStringsSep " AND " (map (l: l.spdxId or l.shortName or "") list);
 }) pkgs
 """
 

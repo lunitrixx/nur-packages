@@ -1,5 +1,7 @@
 """Run with: python3 -m unittest discover -s scripts/updater -p 'test_*.py'"""
 
+import base64
+import io
 import json
 import tempfile
 import unittest
@@ -7,6 +9,111 @@ from pathlib import Path
 from unittest import mock
 
 import index
+
+MANIFEST = (
+    "ff8912803f51474650ecc8645beaf0e07de2d0b683386c88fcea9a3891e717b1  bitwig_agent-0.10.3-py3-none-any.whl\n"
+    "a49e1e0a9c3d7c82c4e1322637ba59ff7d2e8ca582a05e97e5a84eb1acf1e185  BitwigAgent.bwextension\n"
+)
+EXTENSION_HEX = "a49e1e0a9c3d7c82c4e1322637ba59ff7d2e8ca582a05e97e5a84eb1acf1e185"
+
+
+def sri(hex_digest: str) -> str:
+    return "sha256-" + base64.b64encode(bytes.fromhex(hex_digest)).decode()
+
+
+class ManifestDigest(unittest.TestCase):
+    def test_returns_digest_of_named_file(self):
+        self.assertEqual(index.manifest_digest(MANIFEST, "BitwigAgent.bwextension"), EXTENSION_HEX)
+
+    def test_accepts_binary_mode_marker(self):
+        manifest = f"{EXTENSION_HEX.upper()} *BitwigAgent.bwextension\n"
+        self.assertEqual(index.manifest_digest(manifest, "BitwigAgent.bwextension"), EXTENSION_HEX)
+
+    def test_missing_file_is_rejected(self):
+        with self.assertRaises(ValueError):
+            index.manifest_digest(MANIFEST, "BitwigAgent.jar")
+
+    def test_duplicate_entry_is_rejected(self):
+        with self.assertRaises(ValueError):
+            index.manifest_digest(MANIFEST + MANIFEST, "BitwigAgent.bwextension")
+
+
+class ExtensionHash(unittest.TestCase):
+    def test_returns_sri_when_asset_matches_manifest(self):
+        with mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())), mock.patch.object(
+            index, "prefetch_hash", return_value=sri(EXTENSION_HEX)
+        ):
+            self.assertEqual(index.extension_hash("o", "r", "v1", "BitwigAgent.bwextension"), sri(EXTENSION_HEX))
+
+    def test_mismatch_with_manifest_is_rejected(self):
+        other = "0" * 64
+        with mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())), mock.patch.object(
+            index, "prefetch_hash", return_value=sri(other)
+        ):
+            with self.assertRaises(RuntimeError):
+                index.extension_hash("o", "r", "v1", "BitwigAgent.bwextension")
+
+
+class LatestTag(unittest.TestCase):
+    def releases(self, body):
+        return mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(json.dumps(body).encode()))
+
+    def test_stable_source_uses_latest_endpoint(self):
+        with self.releases({"tag_name": "v1.0.0"}) as urlopen:
+            self.assertEqual(index.latest_tag("o", "r"), "v1.0.0")
+        self.assertTrue(urlopen.call_args.args[0].full_url.endswith("/releases/latest"))
+
+    def test_prerelease_source_takes_newest_non_draft_release(self):
+        body = [{"tag_name": "v9.0.0", "draft": True}, {"tag_name": "v0.10.3", "draft": False}]
+        with self.releases(body) as urlopen:
+            self.assertEqual(index.latest_tag("o", "r", include_prereleases=True), "v0.10.3")
+        self.assertIn("/releases?per_page=30", urlopen.call_args.args[0].full_url)
+
+    def test_no_published_release_is_rejected(self):
+        with self.releases([{"tag_name": "v1", "draft": True}]):
+            with self.assertRaises(ValueError):
+                index.latest_tag("o", "r", include_prereleases=True)
+
+
+class UpdateWithExtension(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        pkg = Path(self.tmp.name) / "pkgs" / "demo"
+        pkg.mkdir(parents=True)
+        self.data = {
+            "version": "1.0.0",
+            "source": {
+                "type": "github-release",
+                "owner": "o",
+                "repo": "r",
+                "tagPrefix": "v",
+                "hash": "sha256-old=",
+                "includePrereleases": True,
+            },
+            "extension": {"asset": "BitwigAgent.bwextension", "hash": "sha256-old="},
+        }
+        (pkg / "version.json").write_text(json.dumps(self.data))
+        patcher = mock.patch.object(index, "PKGS", Path(self.tmp.name) / "pkgs")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_source_and_extension_hashes_move_with_the_version(self):
+        with mock.patch.object(index, "latest_tag", return_value="v1.1.0") as latest, mock.patch.object(
+            index, "prefetch_hash", return_value="sha256-src="
+        ) as prefetch, mock.patch.object(index, "extension_hash", return_value="sha256-ext=") as extension, mock.patch.object(
+            index, "pnpm_deps_hash"
+        ) as pnpm:
+            index.update("demo", check_only=False)
+        latest.assert_called_once_with("o", "r", True)
+        prefetch.assert_called_once_with("https://github.com/o/r/archive/refs/tags/v1.1.0.tar.gz")
+        extension.assert_called_once_with("o", "r", "v1.1.0", "BitwigAgent.bwextension")
+        pnpm.assert_not_called()
+        data = index.load("demo")
+        self.assertEqual(data["version"], "1.1.0")
+        self.assertEqual(data["source"]["hash"], "sha256-src=")
+        self.assertEqual(data["extension"], {"asset": "BitwigAgent.bwextension", "hash": "sha256-ext="})
+        self.assertNotIn("pnpmDepsHash", data)
 
 
 class TagToVersion(unittest.TestCase):

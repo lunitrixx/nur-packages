@@ -39,6 +39,7 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
 <!-- packages:start -->
 | Name | Type | Version | Description | Licence |
 | --- | --- | --- | --- | --- |
+| `bitwig-agent` | custom | 0.10.3 | Independent community CLI and MCP bridge for Bitwig Studio, with its controller extension | MIT AND Apache-2.0 |
 | `muscriptor` | custom | 0.4.0 | Music transcription to MIDI and sheet music using a transformer language model | MIT |
 <!-- packages:end -->
 
