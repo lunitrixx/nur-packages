@@ -1,0 +1,15 @@
+{
+  "version": "0.10.3",
+  "source": {
+    "type": "github-release",
+    "owner": "BANANASJIM",
+    "repo": "bitwig-agent",
+    "tagPrefix": "v",
+    "hash": "sha256-oV+iSUsKHgRDDbeWTeMekxHqlOUWm+n3zpmAJeRSBIw=",
+    "includePrereleases": true
+  },
+  "extension": {
+    "asset": "BitwigAgent.bwextension",
+    "hash": "sha256-pJ4eCpw9fILE4TImN7pZ/30ujKWCoF6X5ahOsazx4YU="
+  }
+}

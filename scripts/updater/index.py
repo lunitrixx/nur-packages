@@ -6,6 +6,7 @@ written; the exit status is 1 when a newer release exists, 0 when all are curren
 """
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -43,30 +44,66 @@ def tag_to_version(tag: str, prefix: str) -> str:
     return tag[len(prefix) :]
 
 
-def latest_tag(owner: str, repo: str) -> str:
-    request = urllib.request.Request(
-        f"https://api.github.com/repos/{owner}/{repo}/releases/latest",
-        headers={"Accept": "application/vnd.github+json"},
-    )
+def latest_tag(owner: str, repo: str, include_prereleases: bool = False) -> str:
+    # /releases/latest skips pre-releases. A source that publishes only those
+    # takes the list instead, whose first non-draft entry is the newest release.
+    url = f"https://api.github.com/repos/{owner}/{repo}/releases"
+    url += "?per_page=30" if include_prereleases else "/latest"
+    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
     token = os.environ.get("GITHUB_TOKEN")
     if token:
         request.add_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)["tag_name"]
+        body = json.load(response)
+    if not include_prereleases:
+        return body["tag_name"]
+    for release in body:
+        if not release["draft"]:
+            return release["tag_name"]
+    raise ValueError(f"{owner}/{repo} has no published release")
 
 
 def archive_url(owner: str, repo: str, tag: str) -> str:
     return f"https://github.com/{owner}/{repo}/archive/refs/tags/{tag}.tar.gz"
 
 
-def prefetch_hash(url: str) -> str:
+def release_asset_url(owner: str, repo: str, tag: str, name: str) -> str:
+    return f"https://github.com/{owner}/{repo}/releases/download/{tag}/{name}"
+
+
+def prefetch_hash(url: str, unpack: bool = True) -> str:
+    command = ["nix", "store", "prefetch-file", "--json"]
+    if unpack:
+        command.append("--unpack")
     result = subprocess.run(
-        ["nix", "store", "prefetch-file", "--unpack", "--json", url],
+        [*command, url],
         check=True,
         capture_output=True,
         text=True,
     )
     return json.loads(result.stdout)["hash"]
+
+
+def manifest_digest(manifest: str, name: str) -> str:
+    """The hex digest a SHA256SUMS manifest lists for one file."""
+    digests = []
+    for line in manifest.splitlines():
+        fields = line.split()
+        if len(fields) == 2 and fields[1].lstrip("*") == name:
+            digests.append(fields[0].lower())
+    if len(digests) != 1:
+        raise ValueError(f"SHA256SUMS must list {name} exactly once")
+    return digests[0]
+
+
+def extension_hash(owner: str, repo: str, tag: str, asset: str) -> str:
+    """The SRI hash of a release asset, which must match the release's SHA256SUMS."""
+    with urllib.request.urlopen(release_asset_url(owner, repo, tag, "SHA256SUMS"), timeout=30) as response:
+        manifest = response.read().decode("utf-8")
+    sri = prefetch_hash(release_asset_url(owner, repo, tag, asset), unpack=False)
+    if base64.b64decode(sri.removeprefix("sha256-")).hex() != manifest_digest(manifest, asset):
+        raise RuntimeError(f"{asset} of {tag} does not match its SHA256SUMS entry")
+    return sri
 
 
 def pnpm_deps_hash(name: str) -> str:
@@ -93,7 +130,7 @@ def update(name: str, check_only: bool) -> bool:
     """Return True when the package is current, False when a newer release exists."""
     data = load(name)
     source = data["source"]
-    tag = latest_tag(source["owner"], source["repo"])
+    tag = latest_tag(source["owner"], source["repo"], source.get("includePrereleases", False))
     version = tag_to_version(tag, source["tagPrefix"])
     if version == data["version"]:
         print(f"{name}: {version} is current")
@@ -103,10 +140,15 @@ def update(name: str, check_only: bool) -> bool:
         return False
 
     source["hash"] = prefetch_hash(archive_url(source["owner"], source["repo"], tag))
+    if "extension" in data:
+        extension = data["extension"]
+        extension["hash"] = extension_hash(source["owner"], source["repo"], tag, extension["asset"])
     data["version"] = version
-    data["pnpmDepsHash"] = FAKE_HASH
-    save(name, data)
-    data["pnpmDepsHash"] = pnpm_deps_hash(name)
+    # The pnpm hash comes from a build, and that build reads the new version from disk.
+    if "pnpmDepsHash" in data:
+        data["pnpmDepsHash"] = FAKE_HASH
+        save(name, data)
+        data["pnpmDepsHash"] = pnpm_deps_hash(name)
     save(name, data)
     print(f"{name}: updated to {version}")
     return False
