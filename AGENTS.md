@@ -43,6 +43,7 @@ Map of this repository for AI coding agents. Keep this file short.
 - Modules (home-manager, NixOS) go to `modules/<name>/` only when a package needs configuration to be usable. Options
   have defaults and a `package` option; nothing is active without `enable`. No personal paths or names, no empty
   placeholders.
+- Pre-commit hook (`.githooks/`, set by `nix develop`) runs `nix fmt` and `scripts/list/index.py`; `nix flake check` has `readme-current` (`index.py --check`) and `formatting`.
 - Never name another repository as the model or inspiration of this one, in any file, plan, commit or pull request.
 
 ## Plans

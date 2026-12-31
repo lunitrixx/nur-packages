@@ -46,6 +46,7 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
 ## Development
 
 - Packaging rules for every package, with the nixpkgs manual sections they follow: [docs/PACKAGING.md](docs/PACKAGING.md).
+- Enter `nix develop` once to get the pre-commit hook: it formats the tree and regenerates the package table above.
 - `nix fmt` formats the whole tree without arguments (Nix with nixfmt, Python with ruff). `nix flake check` fails on an
   unformatted file. The `.editorconfig` holds the indentation and line endings the formatters produce.
 - `nix flake check` builds every package and runs its checks.
