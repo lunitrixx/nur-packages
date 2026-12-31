@@ -64,6 +64,8 @@
           )
         )
         // {
+          formatting = (treefmtFor system).check ./.;
+
           scripts-unit-tests =
             pkgs.runCommand "scripts-unit-tests" { nativeBuildInputs = [ pkgs.python3 ]; }
               ''
