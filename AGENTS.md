@@ -28,6 +28,7 @@ Map of this repository for AI coding agents. Keep this file short.
 - Never bypass git hooks.
 - English only in code, comments, commits and pull requests. No em or en dashes, no emojis.
 - Comments explain why, never what.
+- Packaging rules (finalAttrs, `with` scope, `lib.getExe`, `passthru.tests`, `meta`): `docs/PACKAGING.md`.
 
 ## Plans
 
