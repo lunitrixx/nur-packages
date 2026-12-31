@@ -1,0 +1,11 @@
+{
+  "version": "2.1.8",
+  "source": {
+    "type": "page-regex",
+    "url": "https://www.toneboosters.com/changelog.html",
+    "regex": "TB_Archive_v(\\d+\\.\\d+\\.\\d+)",
+    "urlTemplate": "https://www.toneboosters.com/downloads/TB_Archive_v{version}_linux.tar.gz",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "hash": "sha256-aJ9itDLrd0/jzqdJX3aX0RlhjqA7Pg/0BsJVYikNsZg="
+  }
+}

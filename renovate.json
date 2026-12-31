@@ -1,0 +1,40 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Renovate for the pinned GitHub Actions and flake.lock. Automerges on a green check; no broad preset.",
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 6am on monday"],
+  "dependencyDashboard": {
+    "enabled": false
+  },
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": "deps",
+  "automerge": false,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "ignoreTests": false,
+  "platformAutomerge": false,
+  "nix": {
+    "enabled": true
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true,
+    "automergeType": "pr",
+    "automergeStrategy": "squash",
+    "schedule": ["before 6am on monday"],
+    "commitMessageAction": "update",
+    "commitMessageTopic": "flake inputs",
+    "prBodyDefinitions": {
+      "Change": "All flake inputs refreshed"
+    }
+  },
+  "packageRules": [
+    {
+      "description": "Group all GitHub Actions pins into one weekly pull request that automerges once check is green",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions",
+      "automerge": true
+    }
+  ]
+}

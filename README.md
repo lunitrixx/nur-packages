@@ -27,6 +27,13 @@ As an overlay, which also makes the packages follow the `nixpkgs` configuration 
 nixpkgs.overlays = [ nur-packages.overlays.default ];
 ```
 
+`toneboosters-archive` is proprietary (`unfree`). Nixpkgs refuses to build it unless the consumer allows it, for
+example by name:
+
+```nix
+nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [ "toneboosters-archive" ];
+```
+
 Build and run one package directly:
 
 ```sh
@@ -42,7 +49,34 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
 | `bitwig-agent` | custom | 0.10.3 | Independent community CLI and MCP bridge for Bitwig Studio, with its controller extension | MIT AND Apache-2.0 |
 | `bitwig-studio6` | modified | 6.1.10 | Digital audio workstation | unfree |
 | `muscriptor` | custom | 0.4.0 | Music transcription to MIDI and sheet music using a transformer language model | MIT |
+| `toneboosters-archive` | custom | 2.1.8 | ToneBoosters Archive - collection of 17 professional audio plugins (VST2, VST3, standalone) | unfree |
 <!-- packages:end -->
+
+## Binary cache
+
+The `check` workflow pushes the packages it builds to the public [Cachix](https://cachix.org) cache `lunitrixx`
+(<https://lunitrixx.cachix.org>), once the flake check and the builds have succeeded: on pull requests from this
+repository and on the daily run. Forks never push. The cache holds only free packages: a package with an unfree licence, a package without a
+licence, and any package that depends on an unfree derivation is never pushed.
+
+Use it as a substituter:
+
+```nix
+{
+  nix.settings = {
+    substituters = [ "https://lunitrixx.cachix.org" ];
+    trusted-public-keys = [ "lunitrixx.cachix.org-1:8Sm7bQDWU+CDDIjh8XVb6A3/52pO28T9y+cNYMMm+n4=" ];
+  };
+}
+```
+
+Or for a single command, without changing the configuration:
+
+```sh
+nix build --option extra-substituters https://lunitrixx.cachix.org \
+  --option extra-trusted-public-keys lunitrixx.cachix.org-1:8Sm7bQDWU+CDDIjh8XVb6A3/52pO28T9y+cNYMMm+n4= \
+  github:lunitrixx/nur-packages#muscriptor
+```
 
 ## Development
 
@@ -55,6 +89,7 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
   is the evaluation the NUR runs. The `-I "$PWD"` is needed in restricted evaluation for the repository's own files.
 - `python3 scripts/updater/index.py [--check] [package...]` moves `pkgs/<name>/version.json` to the newest GitHub release.
 - `python3 scripts/list/index.py` regenerates the package table above.
+- `npx --yes --package=renovate@45.47.1 -- renovate-config-validator renovate.json` checks the Renovate configuration.
 
 ## Licence
 
