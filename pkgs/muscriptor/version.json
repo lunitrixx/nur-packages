@@ -1,0 +1,11 @@
+{
+  "version": "0.4.0",
+  "source": {
+    "type": "github-release",
+    "owner": "muscriptor",
+    "repo": "muscriptor",
+    "tagPrefix": "v",
+    "hash": "sha256-3F18mHwQxhLOuyoTik69qFCjsdtri0Z1/5fxlinccNg="
+  },
+  "pnpmDepsHash": "sha256-vCs+HvxbNKkNvufZDkBqKwj49AMQGi0evr75cUKpUfk="
+}

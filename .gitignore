@@ -6,3 +6,4 @@ result-*
 .mcp.json
 .env
 timesheet.md
+__pycache__/

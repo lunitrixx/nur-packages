@@ -1,0 +1,56 @@
+# nur-packages
+
+Nix packages that nixpkgs does not have (`custom`), nixpkgs packages adjusted (`modified`) and packages patched for
+another platform (`support`). The repository is usable as a flake input, as an overlay and as a
+[NUR](https://github.com/nix-community/NUR) repository (`nur.repos.lunitrixx.<package>`).
+
+## Usage
+
+As a flake input:
+
+```nix
+{
+  inputs.nur-packages.url = "github:lunitrixx/nur-packages";
+  inputs.nur-packages.inputs.nixpkgs.follows = "nixpkgs";
+
+  outputs = { self, nixpkgs, nur-packages, ... }: {
+    # nixosConfigurations / packages ... use
+    # nur-packages.packages.${system}.muscriptor
+  };
+}
+```
+
+As an overlay, which also makes the packages follow the `nixpkgs` configuration of the consumer (for example
+`config.cudaSupport`):
+
+```nix
+nixpkgs.overlays = [ nur-packages.overlays.default ];
+```
+
+Build and run one package directly:
+
+```sh
+nix build github:lunitrixx/nur-packages#muscriptor
+nix run github:lunitrixx/nur-packages#muscriptor -- --help
+```
+
+## Packages
+
+<!-- packages:start -->
+| Name | Type | Version | Description | Licence |
+| --- | --- | --- | --- | --- |
+| `muscriptor` | custom | 0.4.0 | Music transcription to MIDI and sheet music using a transformer language model | MIT |
+<!-- packages:end -->
+
+## Development
+
+- `nix flake check` builds every package and runs its checks.
+- `nix-env -f . -qa '*' --meta --xml --option restrict-eval true --option allow-import-from-derivation true -I nixpkgs=<locked nixpkgs> -I "$PWD" --arg pkgs 'import <nixpkgs> {}' >/dev/null`
+  is the evaluation the NUR runs. The `-I "$PWD"` is needed in restricted evaluation for the repository's own files.
+- `python3 scripts/updater/index.py [--check] [package...]` moves `pkgs/<name>/version.json` to the newest GitHub release.
+- `python3 scripts/list/index.py` regenerates the package table above.
+
+## Licence
+
+The repository's own files are released under the [MIT licence](LICENSE). Every package states the licence of the
+software it packages in `meta.license`; that software keeps its own licence terms.

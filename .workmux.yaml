@@ -10,8 +10,10 @@ files:
   copy:
     - .claude/settings.local.json
   symlink: []
-# The flake is added by the first plan; until then there is nothing to enter.
+# Without a flake.nix there is nothing to enter yet.
 post_create:
   - test ! -f flake.nix || nix flake metadata --no-write-lock-file >/dev/null
+pre_merge:
+  - nix flake check
 pre_remove:
   - rm -f result result-*
