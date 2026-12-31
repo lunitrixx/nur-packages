@@ -1,7 +1,7 @@
 # .editorconfig and a working nix fmt
 
 Agent profile: claude-haiku
-Status: queued
+Status: running
 
 ## 1. Goal and non-goals
 
