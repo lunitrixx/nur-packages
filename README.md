@@ -45,6 +45,8 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
 
 ## Development
 
+- `nix fmt` formats the whole tree without arguments (Nix with nixfmt, Python with ruff). `nix flake check` fails on an
+  unformatted file. The `.editorconfig` holds the indentation and line endings the formatters produce.
 - `nix flake check` builds every package and runs its checks.
 - `nix-env -f . -qa '*' --meta --xml --option restrict-eval true --option allow-import-from-derivation true -I nixpkgs=<locked nixpkgs> -I "$PWD" --arg pkgs 'import <nixpkgs> {}' >/dev/null`
   is the evaluation the NUR runs. The `-I "$PWD"` is needed in restricted evaluation for the repository's own files.

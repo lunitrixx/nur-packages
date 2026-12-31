@@ -13,6 +13,32 @@
       ];
       forAllSystems = lib.genAttrs systems;
       pkgsFor = system: import nixpkgs { inherit system; };
+      # One treefmt for `nix fmt` and the formatting check, so both always agree.
+      treefmtFor =
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
+        pkgs.treefmt.withConfig {
+          name = "treefmt";
+          runtimeInputs = [
+            pkgs.nixfmt
+            pkgs.ruff
+          ];
+          settings = {
+            on-unmatched = "info";
+            global.excludes = [ "docs/vendor-blueprints/**" ];
+            formatter.nixfmt = {
+              command = "nixfmt";
+              includes = [ "*.nix" ];
+            };
+            formatter.ruff = {
+              command = "ruff";
+              options = [ "format" ];
+              includes = [ "*.py" ];
+            };
+          };
+        };
     in
     {
       legacyPackages = forAllSystems (system: import ./default.nix { pkgs = pkgsFor system; });
@@ -49,6 +75,6 @@
         }
       );
 
-      formatter = forAllSystems (system: (pkgsFor system).nixfmt);
+      formatter = forAllSystems treefmtFor;
     };
 }
