@@ -1,7 +1,7 @@
 # Move bitwig-studio6 from nixified/nix-packages into this repository
 
 Agent profile: claude-haiku
-Status: waiting-for-owner
+Status: review
 
 ## 1. Goal and non-goals
 
@@ -156,17 +156,27 @@ Revert the merge; nothing consumes the package from here until the nix-config pl
   - Not run locally: the full `nix flake check` and `nix-build ci.nix` (ci.nix builds muscriptor); both run on GitHub.
   - Step 2 (updater) not done: see open question 1. On this branch `scripts/updater/index.py --check bitwig-studio6` fails
     with `KeyError: 'owner'` (measured), because `main` has no `page-regex` source type yet.
+- 2027-01-01, agent: updater (step 2), after `feat/toneboosters-archive` landed on `main`.
+  - Merged `origin/main` (`e0fce09`) into the branch as merge `49bf866`. Conflict only in `nixpkgs-config.nix`: both branches
+    added the same file; resolved with both package names in the `elem` list. `default.nix`, `overlays/default.nix`,
+    `flake.nix` merged without conflict; `bitwig-studio6` is unfree, so `lib/free.nix` keeps it out of the public Cachix set.
+  - The updater on `main` already reads `page-regex` (`update` in `scripts/updater/index.py`); nothing was added here, so
+    the package's `version.json` is read as it is. No new updater code means no new updater test.
+  - Tests: `python3 -m unittest discover -s scripts/updater -p 'test_*.py'`: 24 tests OK. `scripts/list`: 4 tests OK.
+  - Dry run: `scripts/updater/index.py --check bitwig-studio6` prints `bitwig-studio6: 6.1.10 is current`; `--check` for all
+    packages: bitwig-agent 0.10.3, bitwig-studio6 6.1.10, muscriptor 0.4.0, toneboosters-archive 2.1.8 are all current. The
+    dry run wrote nothing.
+  - After the merge, re-run: `nix flake check --no-build` passed; `readme-current`, `formatting`, `scripts-unit-tests`,
+    `bitwig-studio6-libraries` and `.#bitwig-studio6` built; NUR evaluation exit 0; `nix fmt` changed nothing.
+  - Not run locally: the full `nix flake check` and `nix-build ci.nix` (ci.nix builds muscriptor); both run on GitHub.
 
 ## 10. Open questions
 
-1. Updater (step 2 and the updater dry run of section 7). Who: the orchestrator. The `page-regex` source type exists only on
-   `feat/toneboosters-archive`, which is not merged into `main` (measured 2027-01-01: `main` at `df84dba`). The plan
-   says to build the package first and wait for that merge. Until it lands, `version.json` of this branch is the target
-   form and the updater of this branch cannot read it. Asked: merge `feat/toneboosters-archive` into `main` first (merge
-   position 2 of 4), then the agent merges `origin/main` into this branch and runs the updater tests and dry run.
-   Answer 2027-01-01 (orchestrator): `feat/toneboosters-archive` is pushed at `6e7b92b` on the new main and its pull
-   request is open; it is squash merged within the hour. The agent stops and waits for the orchestrator's message that it
-   is on `main`; no monitor runs meanwhile.
+1. Updater: resolved 2027-01-01. `feat/toneboosters-archive` is on `main` (`e0fce09`), the merge brought the `page-regex`
+   source type, and the updater tests and dry run pass (see the progress log).
+   Open point for later: `feat/audiogridder` changes `extension_hash` in `scripts/updater/index.py` to
+   `release_asset_hash` with checksums (orchestrator, 2027-01-01). Not anticipated here; merge `origin/main` again when it
+   lands on `main`, before the pull request.
 2. Launcher wrapper: answered 2027-01-01 by the orchestrator: no. The launcher stays as in the replaced build, so the
    output stays identical. Open point for later: nixpkgs prefixes `LD_LIBRARY_PATH` with alsa-lib, fontconfig and freetype
    in the launcher (see the research entry). Revisit when the output no longer has to equal the replaced build.
