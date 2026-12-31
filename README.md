@@ -45,8 +45,9 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
 
 ## Binary cache
 
-The packages built by CI are pushed to the public [Cachix](https://cachix.org) cache `lunitrixx`
-(<https://lunitrixx.cachix.org>). It holds only free packages: a package with an unfree licence, a package without a
+The `check` workflow pushes the packages it builds to the public [Cachix](https://cachix.org) cache `lunitrixx`
+(<https://lunitrixx.cachix.org>), once the flake check and the builds have succeeded: on pull requests from this
+repository and on the daily run. Forks never push. The cache holds only free packages: a package with an unfree licence, a package without a
 licence, and any package that depends on an unfree derivation is never pushed.
 
 Use it as a substituter:

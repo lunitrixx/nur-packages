@@ -37,6 +37,11 @@
             ) self.packages.${system}
           )
         )
+        # A package without tests is built as a check of its own, so the flake
+        # check builds it even when ci.nix leaves it out of the cache.
+        // lib.mapAttrs (_: pkg: pkg) (
+          lib.filterAttrs (_: pkg: (pkg.tests or { }) == { }) self.packages.${system}
+        )
         // {
           scripts-unit-tests =
             pkgs.runCommand "scripts-unit-tests" { nativeBuildInputs = [ pkgs.python3 ]; }
