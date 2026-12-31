@@ -1,5 +1,5 @@
 {
-  pkgs ? import <nixpkgs> { },
+  pkgs ? import <nixpkgs> { config = import ./nixpkgs-config.nix; },
 }:
 let
   packages = import ./default.nix { inherit pkgs; };

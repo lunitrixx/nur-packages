@@ -27,6 +27,13 @@ As an overlay, which also makes the packages follow the `nixpkgs` configuration 
 nixpkgs.overlays = [ nur-packages.overlays.default ];
 ```
 
+`toneboosters-archive` is proprietary (`unfree`). Nixpkgs refuses to build it unless the consumer allows it, for
+example by name:
+
+```nix
+nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [ "toneboosters-archive" ];
+```
+
 Build and run one package directly:
 
 ```sh
@@ -41,6 +48,7 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
 | --- | --- | --- | --- | --- |
 | `bitwig-agent` | custom | 0.10.3 | Independent community CLI and MCP bridge for Bitwig Studio, with its controller extension | MIT AND Apache-2.0 |
 | `muscriptor` | custom | 0.4.0 | Music transcription to MIDI and sheet music using a transformer language model | MIT |
+| `toneboosters-archive` | custom | 2.1.8 | ToneBoosters Archive - collection of 17 professional audio plugins (VST2, VST3, standalone) | unfree |
 <!-- packages:end -->
 
 ## Development
