@@ -1,6 +1,6 @@
 # Pre-commit hook and README package table check
 
-Status: running
+Status: review
 
 ## 1. Goal and non-goals
 
@@ -85,6 +85,22 @@ Rejected alternatives:
 ## 9. Progress log
 
 - 2026-12-31: plan written.
+
+- 2026-12-31, done (commit `41273f9`): `scripts/list/extract.nix` holds the metadata expression, read by `index.py`
+  (`nix eval`) and imported by `checks.readme-current` at evaluation time. `index.py --check` and `--packages-json`;
+  unit tests `Check` in `scripts/list/test_index.py` (current passes, stale fails). `devShells.default` with python3,
+  nix, git, the branch's treefmt, ruff and nixfmt; its shell hook sets `core.hooksPath` only when `.githooks/pre-commit`
+  exists in the top-level tree. `.githooks/pre-commit`: `nix fmt`, the generator, restage of README and of the files
+  staged before the hook ran.
+- 2026-12-31, verified: list unit tests OK (4 tests); `index.py --check` exit 0 on the tree; `nix build
+  .#checks.x86_64-linux.readme-current` exit 0, and exit 1 with one hand-edited README row (the row was restored from a
+  backup, the working tree matches HEAD again); `nix flake check` exit 0; `nix develop -c` gives treefmt v2.6.0 and
+  `core.hooksPath = .githooks`. The real commit `41273f9` ran the hook (fmt, generator, restage).
+  Scratch clone of HEAD: a package description change committed; the README row changed in the same commit (`6a671f4`).
+  A staged file nixfmt cannot parse: commit aborted with exit 1 and the formatter error.
+- 2026-12-31, deviation: the readme check is a flake check, not a step in build.yml. It needs only the metadata
+  expression, so it runs inside the sandbox; `nix flake check` already runs in the `check` job.
+- 2026-12-31, not run: `act` (the orchestrator runs it). No reviewer subagent available to this agent.
 
 ## 10. Open questions
 
