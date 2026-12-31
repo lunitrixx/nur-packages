@@ -1,7 +1,7 @@
 # bitwig-agent: build and test independent of the build user
 
 Agent profile: claude-haiku
-Status: running
+Status: review
 
 ## 1. Goal and non-goals
 
@@ -66,6 +66,29 @@ One test less (A) or a fixed user name in the test environment (B); revert the c
 ## 9. Progress log
 
 - 2026-12-31: plan written by the orchestrator from the local act run.
+- 2026-12-31: Research (source v0.10.3, store path of `.#bitwig-agent.src`). The `<user>` replacement is
+  `scripts/native/transcript.py` `scrubber()`, called from `scripts/native/scenario.py` `write_transcript()` with
+  `harness.account().pw_name`; `harness.account()` is `pwd.getpwuid(os.getuid())`. No environment variable is read,
+  so option B (environment) is not possible without patching the source. Decision: A, `disabledTests` with the
+  reason as a comment in `pkgs/bitwig-agent/default.nix`.
+- 2026-12-31: Reproduced outside the build: `unshare -r` (uid 0 in a user namespace, name `root`) fails the test at
+  `tests/test_native_harness.py:1753` (key `root` in params and result scrubbed to `<user>`); uid 1000 (`lunitrixx`)
+  passes it. Dev shell with the test dependencies: `nix develop --impure --file <scratchpad>/devshell.nix`.
+- 2026-12-31: Change: `disabledTests` with the reason as a comment in `pkgs/bitwig-agent/default.nix` (option A).
+  The test is left out in every build, including the build-user builds where it passed; the redaction itself stays
+  covered by `tests/test_transcripts.py`, which passes the user name explicitly.
+- 2026-12-31: Step 2, as the normal user (uid 1000, Nix builds as build users): `nix build .#bitwig-agent -L` exit 0,
+  pytest `4903 passed, 34 skipped, 9 deselected`.
+- 2026-12-31: Step 3, root case: the full suite as uid 0 in a user namespace (`unshare -r`, name `root`), with the
+  build's flags (`--ignore-glob` for the two packaging tests, `-k "not (<test>)"`, installed package from the build
+  output on the path): `4903 passed, 34 skipped, 9 deselected`. Without the change the same test fails there (see above).
+  The root run cannot be a Nix build, because the sandbox always runs as a build user; this is the closest local proof.
+- 2026-12-31: Other checks, all exit 0: `nix flake check --print-build-logs` (all checks passed, the smoke test
+  included); the NUR evaluation of the workflow (`nix-env -qa` with `restrict-eval`); `nix-build ci.nix`;
+  `nix run .#formatter.x86_64-linux -- --check pkgs/bitwig-agent/default.nix`.
+- 2026-12-31: `act` is not installed on the worker machine, so `act -j check` was not run; the orchestrator runs it
+  after the push. No reviewer agent ran: no `reviewer` agent is among the tools of this worker.
+- 2026-12-31: No changelog fragment: the repository has no `changelog.d/` directory.
 
 ## 10. Open questions
 
