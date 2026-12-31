@@ -2,6 +2,7 @@ name: build
 
 on:
   push:
+    branches: [main]
   pull_request:
   schedule:
     - cron: "17 5 * * *"
@@ -9,6 +10,12 @@ on:
 
 permissions:
   contents: read
+
+# Cancel an older run of the same pull request when a new push arrives; runs
+# on main and scheduled runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -23,6 +30,14 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
+      - name: Pin NIX_PATH to the flake lock
+        run: |
+          # The runner has no NIX_PATH, so every <nixpkgs> lookup in this job
+          # (the NUR evaluation, ci.nix) would fail. Point it at the nixpkgs
+          # that flake.lock locks, the same one the other steps use.
+          nixpkgs=$(nix eval --raw --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath')
+          echo "NIX_PATH=nixpkgs=$nixpkgs" >> "$GITHUB_ENV"
+
       - name: Flake check
         run: nix flake check --print-build-logs
 
@@ -31,7 +46,6 @@ jobs:
           nix-env -f . -qa '*' --meta --xml \
             --option restrict-eval true \
             --option allow-import-from-derivation true \
-            -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
             -I "$PWD" \
             --arg pkgs 'import <nixpkgs> {}' >/dev/null
 
