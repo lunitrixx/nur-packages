@@ -140,6 +140,111 @@ class UpdateWithExtension(unittest.TestCase):
         self.assertNotIn("pnpmDepsHash", data)
 
 
+PAGE = (
+    '<a href="downloads/TB_Archive_v2.9.0_linux.tar.gz">old</a>\n'
+    '<a href="downloads/TB_Archive_v2.10.1_linux.tar.gz">new</a>\n'
+    '<a href="downloads/TB_Archive_v2.1.8_linux.tar.gz">older</a>\n'
+)
+PAGE_PATTERN = r"TB_Archive_v(\d+\.\d+\.\d+)"
+
+
+class PageVersion(unittest.TestCase):
+    def page(self, body):
+        return mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(body.encode()))
+
+    def test_takes_the_numerically_newest_match(self):
+        with self.page(PAGE):
+            self.assertEqual(index.page_version("https://example.org/c", PAGE_PATTERN), "2.10.1")
+
+    def test_sends_the_given_user_agent(self):
+        with self.page(PAGE) as urlopen:
+            index.page_version("https://example.org/c", PAGE_PATTERN, "Mozilla/5.0 (X11; Linux x86_64)")
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.get_header("User-agent"), "Mozilla/5.0 (X11; Linux x86_64)")
+
+    def test_page_without_match_is_rejected(self):
+        with self.page("<p>no archive here</p>"):
+            with self.assertRaises(ValueError):
+                index.page_version("https://example.org/c", PAGE_PATTERN)
+
+    def test_pattern_without_group_is_rejected(self):
+        with self.page(PAGE):
+            with self.assertRaises(IndexError):
+                index.page_version("https://example.org/c", r"TB_Archive_v\d+\.\d+\.\d+")
+
+
+class FileHash(unittest.TestCase):
+    def test_returns_sri_of_downloaded_bytes(self):
+        with mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(b"abc")):
+            self.assertEqual(
+                index.file_hash("https://example.org/a.tar.gz"), "sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+            )
+
+    def test_sends_the_given_user_agent(self):
+        with mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(b"abc")) as urlopen:
+            index.file_hash("https://example.org/a.tar.gz", "Mozilla/5.0 (X11; Linux x86_64)")
+        self.assertEqual(urlopen.call_args.args[0].get_header("User-agent"), "Mozilla/5.0 (X11; Linux x86_64)")
+
+
+class UpdateFromPage(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        pkg = Path(self.tmp.name) / "pkgs" / "demo"
+        pkg.mkdir(parents=True)
+        self.data = {
+            "version": "2.1.8",
+            "source": {
+                "type": "page-regex",
+                "url": "https://example.org/changelog.html",
+                "regex": PAGE_PATTERN,
+                "urlTemplate": "https://example.org/downloads/TB_Archive_v{version}_linux.tar.gz",
+                "userAgent": "Mozilla/5.0 (X11; Linux x86_64)",
+                "hash": "sha256-old=",
+            },
+        }
+        (pkg / "version.json").write_text(json.dumps(self.data))
+        patcher = mock.patch.object(index, "PKGS", Path(self.tmp.name) / "pkgs")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_newer_page_version_moves_the_archive_hash(self):
+        with (
+            mock.patch.object(index, "page_version", return_value="2.10.1") as page,
+            mock.patch.object(index, "file_hash", return_value="sha256-new=") as download,
+        ):
+            self.assertFalse(index.update("demo", check_only=False))
+        page.assert_called_once_with(
+            "https://example.org/changelog.html", PAGE_PATTERN, "Mozilla/5.0 (X11; Linux x86_64)"
+        )
+        download.assert_called_once_with(
+            "https://example.org/downloads/TB_Archive_v2.10.1_linux.tar.gz", "Mozilla/5.0 (X11; Linux x86_64)"
+        )
+        data = index.load("demo")
+        self.assertEqual(data["version"], "2.10.1")
+        self.assertEqual(data["source"]["hash"], "sha256-new=")
+        self.assertEqual(data["source"]["urlTemplate"], self.data["source"]["urlTemplate"])
+        self.assertEqual(data["source"]["userAgent"], self.data["source"]["userAgent"])
+
+    def test_current_page_version_is_not_written(self):
+        with (
+            mock.patch.object(index, "page_version", return_value="2.1.8"),
+            mock.patch.object(index, "file_hash") as download,
+        ):
+            self.assertTrue(index.update("demo", check_only=False))
+        download.assert_not_called()
+        self.assertEqual(index.load("demo"), self.data)
+
+    def test_check_mode_reports_newer_page_version_without_writing(self):
+        with (
+            mock.patch.object(index, "page_version", return_value="2.10.1"),
+            mock.patch.object(index, "file_hash") as download,
+        ):
+            self.assertFalse(index.update("demo", check_only=True))
+        download.assert_not_called()
+        self.assertEqual(index.load("demo"), self.data)
+
+
 class UpdateWithReleaseAsset(unittest.TestCase):
     """A source that is a release asset, not the tag archive: the archive lacks the vendored submodules."""
 

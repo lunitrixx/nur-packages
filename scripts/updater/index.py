@@ -3,10 +3,15 @@
 
 Without arguments every pkgs/*/version.json is updated. With --check nothing is
 written; the exit status is 1 when a newer release exists, 0 when all are current.
+
+A source is either a GitHub release ("github-release") or a web page that names
+the versions in a regular expression ("page-regex"). The second one is for
+vendors that publish no release, such as a changelog page with download links.
 """
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import re
@@ -61,6 +66,31 @@ def latest_tag(owner: str, repo: str, include_prereleases: bool = False) -> str:
         if not release["draft"]:
             return release["tag_name"]
     raise ValueError(f"{owner}/{repo} has no published release")
+
+
+def request(url: str, user_agent: str | None = None) -> urllib.request.Request:
+    # Some vendor sites answer the default Python user agent with 403.
+    headers = {"User-Agent": user_agent} if user_agent else {}
+    return urllib.request.Request(url, headers=headers)
+
+
+def page_version(url: str, pattern: str, user_agent: str | None = None) -> str:
+    """The newest version a page names: the largest first group of every match."""
+    with urllib.request.urlopen(request(url, user_agent), timeout=30) as response:
+        page = response.read().decode("utf-8")
+    versions = {match.group(1) for match in re.finditer(pattern, page)}
+    if not versions:
+        raise ValueError(f"{url} names no version matching {pattern!r}")
+    return max(versions, key=lambda version: tuple(int(part) for part in version.split(".")))
+
+
+def file_hash(url: str, user_agent: str | None = None) -> str:
+    """The SRI hash of a downloaded file as fetchurl reads it: the bytes, not an unpacked tree."""
+    digest = hashlib.sha256()
+    with urllib.request.urlopen(request(url, user_agent), timeout=30) as response:
+        for chunk in iter(lambda: response.read(1 << 20), b""):
+            digest.update(chunk)
+    return "sha256-" + base64.b64encode(digest.digest()).decode()
 
 
 def archive_url(owner: str, repo: str, tag: str) -> str:
@@ -127,8 +157,11 @@ def update(name: str, check_only: bool) -> bool:
     """Return True when the package is current, False when a newer release exists."""
     data = load(name)
     source = data["source"]
-    tag = latest_tag(source["owner"], source["repo"], source.get("includePrereleases", False))
-    version = tag_to_version(tag, source["tagPrefix"])
+    if source["type"] == "page-regex":
+        version = page_version(source["url"], source["regex"], source.get("userAgent"))
+    else:
+        tag = latest_tag(source["owner"], source["repo"], source.get("includePrereleases", False))
+        version = tag_to_version(tag, source["tagPrefix"])
     if version == data["version"]:
         print(f"{name}: {version} is current")
         return True
@@ -136,18 +169,23 @@ def update(name: str, check_only: bool) -> bool:
         print(f"{name}: {data['version']} -> {version} available")
         return False
 
-    # A source may name a release asset instead of the tag archive. The archive has no
-    # vendored submodules, so a project that needs them publishes its source as an asset.
-    # The checksum manifest names the release file that lists the SHA-256 of every asset.
-    checksums = source.get("checksums", "SHA256SUMS")
-    if "asset" in source:
-        asset = source["asset"].format(version=version)
-        source["hash"] = release_asset_hash(source["owner"], source["repo"], tag, asset, checksums)
+    if source["type"] == "page-regex":
+        url = source["urlTemplate"].replace("{version}", version)
+        source["hash"] = file_hash(url, source.get("userAgent"))
     else:
-        source["hash"] = prefetch_hash(archive_url(source["owner"], source["repo"], tag))
-    if "extension" in data:
-        extension = data["extension"]
-        extension["hash"] = release_asset_hash(source["owner"], source["repo"], tag, extension["asset"], checksums)
+        tag = source["tagPrefix"] + version
+        # A source may name a release asset instead of the tag archive. The archive has no
+        # vendored submodules, so a project that needs them publishes its source as an asset.
+        # The checksum manifest names the release file that lists the SHA-256 of every asset.
+        checksums = source.get("checksums", "SHA256SUMS")
+        if "asset" in source:
+            asset = source["asset"].format(version=version)
+            source["hash"] = release_asset_hash(source["owner"], source["repo"], tag, asset, checksums)
+        else:
+            source["hash"] = prefetch_hash(archive_url(source["owner"], source["repo"], tag))
+        if "extension" in data:
+            extension = data["extension"]
+            extension["hash"] = release_asset_hash(source["owner"], source["repo"], tag, extension["asset"], checksums)
     data["version"] = version
     # The pnpm hash comes from a build, and that build reads the new version from disk.
     if "pnpmDepsHash" in data:

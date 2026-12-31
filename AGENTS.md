@@ -22,6 +22,10 @@ Map of this repository for AI coding agents. Keep this file short.
   version, read in the vendor repository and cited in the package. When the vendor publishes a Dockerfile or Compose
   file, store it unmodified under `docs/vendor-blueprints/<package>/<version>/` with a `SOURCE.md` (repository, tag,
   commit, paths, licence).
+- Unfree packages are never pushed to the public Cachix cache: `ci.nix` selects only free packages (`lib/free.nix`),
+  and a package that depends on an unfree derivation is not free.
+- A package that depends on another Cachix cache, such as nix-community or devenv, names that cache in its pull
+  request, so the owner adds it as an upstream of `lunitrixx` in the Cachix settings.
 - Dependencies come from nixpkgs where nixpkgs has them; never vendor a second copy.
 - Change dependencies only through the tool that owns the lock file. Every lock file is committed.
 - Never commit to `main`; branches `feat/<topic>` or `fix/<topic>`; pull requests are squash-merged.
@@ -44,6 +48,8 @@ Map of this repository for AI coding agents. Keep this file short.
   have defaults and a `package` option; nothing is active without `enable`. No personal paths or names, no empty
   placeholders.
 - Pre-commit hook (`.githooks/`, set by `nix develop`) runs `nix fmt` and `scripts/list/index.py`; `nix flake check` has `readme-current` (`index.py --check`) and `formatting`.
+- Renovate (`renovate.json`) opens the pull requests for the pinned GitHub Actions and `flake.lock` and merges them once
+  `check` is green. Package versions stay with `scripts/updater`.
 - Never name another repository as the model or inspiration of this one, in any file, plan, commit or pull request.
 
 ## Plans
