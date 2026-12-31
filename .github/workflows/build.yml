@@ -2,6 +2,7 @@ name: build
 
 on:
   push:
+    branches: [main]
   pull_request:
   schedule:
     - cron: "17 5 * * *"
@@ -9,6 +10,12 @@ on:
 
 permissions:
   contents: read
+
+# Cancel an older run of the same pull request when a new push arrives; runs
+# on main and scheduled runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -28,10 +35,11 @@ jobs:
 
       - name: NUR evaluation
         run: |
+          nixpkgs=$(nix eval --raw --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath')
           nix-env -f . -qa '*' --meta --xml \
             --option restrict-eval true \
             --option allow-import-from-derivation true \
-            -I nixpkgs=$(nix-instantiate --find-file nixpkgs) \
+            -I nixpkgs="$nixpkgs" \
             -I "$PWD" \
             --arg pkgs 'import <nixpkgs> {}' >/dev/null
 

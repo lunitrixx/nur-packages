@@ -1,7 +1,7 @@
 # CI: give the NUR evaluation step a nixpkgs without NIX_PATH
 
 Agent profile: claude-haiku
-Status: running
+Status: review
 
 ## 1. Goal and non-goals
 
@@ -9,6 +9,12 @@ Owner, 2026-12-31, on the GitHub Actions list of this repository (all runs red):
 
 Goal: the `check` job of `.github/workflows/build.yml` passes on `main` and on pull requests. Non-goals: other jobs,
 new checks, caching.
+
+Second goal, added by the owner during the task ("Und müssen die auf jedem branch laufen?"): no. Today `on: push:` has
+no branch filter, so every push to every branch starts a 15-minute run, and a branch with a pull request runs twice
+(push and pull_request). Triggers become `push` on `main` only and `pull_request`; a new push to a pull request cancels
+its older run. Non-goals for this second goal: changing the `schedule` or `workflow_dispatch` triggers, and the `update`
+job.
 
 ## 2. Current state (2026-12-31, measured by the orchestrator)
 
@@ -31,7 +37,12 @@ new checks, caching.
 ## 4. Design
 
 Replace the `-I nixpkgs=...` line of the step with the locked flake input (a shell variable set in the same step).
-Nothing else changes.
+
+Triggers (second goal): `push` gets `branches: [main]`; `pull_request`, `schedule` and `workflow_dispatch` stay as they
+were. A top-level `concurrency` block with group `${{ github.workflow }}-${{ github.ref }}` and
+`cancel-in-progress: ${{ github.event_name == 'pull_request' }}`: a new push to a pull request cancels the older run of
+that pull request, while runs on `main` and scheduled runs are never cancelled and queue behind each other.
+Both changes are in the same commit as the step fix.
 
 ## 5. Files to touch
 
@@ -61,6 +72,21 @@ Only CI changes; revert the commit.
 ## 9. Progress log
 
 - 2026-12-31: plan written by the orchestrator, cause reproduced locally.
+- 2026-12-31: step 1 done: `-I nixpkgs=` now takes `$nixpkgs` from `nix eval` of the locked flake input. Only the
+  step's `run:` block changed in that part.
+- 2026-12-31: step 2 done: the `run:` block was extracted from the YAML (lines of the step, PyYAML is not installed)
+  and run with `env -u NIX_PATH bash`: exit 0.
+- 2026-12-31: owner's second goal taken in: `push` limited to `main`, `concurrency` group per ref with
+  `cancel-in-progress` for pull requests (see section 1 and 4). `act -l` parses the workflow with both jobs.
+- 2026-12-31: step 3, `act -j check`: not usable here. The job stops at "Flake check" inside the container, because
+  the worktree's `.git` file points into the main checkout, which the container does not mount
+  (`failed to resolve path .../.git/worktrees/...`). The NUR step was not reached under `act`. Per the plan, step 2
+  stands for it. Nothing was installed.
+- 2026-12-31: `nix flake check --print-build-logs` run locally, exit 0 ("all checks passed"; aarch64-linux omitted by
+  default, as on the local machine).
+- 2026-12-31: reviewer subagent: this session has no `reviewer` agent type, so no independent review ran.
+- 2026-12-31: `Status:` set to `review`; plan moved to `docs/exec-plans/completed/`. The pull request `check` job
+  (section 7) is still to be confirmed after the push.
 
 ## 10. Open questions
 
