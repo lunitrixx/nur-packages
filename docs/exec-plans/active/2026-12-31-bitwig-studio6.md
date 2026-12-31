@@ -101,8 +101,10 @@ These rules land as `docs/PACKAGING.md` through `feat/editorconfig-formatter`.
 2. Updater change with tests: `python3 -m unittest discover -s scripts/updater` green.
 3. Package and tests: `nix build .#bitwig-studio6 -L`; compare with the nix-packages build (`diff` of the file lists, `cmp` of the
    binaries); `nix build .#checks.x86_64-linux.<test>` green.
-4. `nix fmt` (if the formatter branch has landed on main, after merging origin/main), `nix flake check -L` and the NUR
-   evaluation command of `.github/workflows/build.yml`, all green.
+4. `nix fmt`, `nix flake check --no-build`, the checks of this package and of the scripts by name
+   (`nix build .#checks.x86_64-linux.<name>`), and the NUR evaluation command of `.github/workflows/build.yml`, all
+   green. Never run the full `nix flake check` or build `muscriptor` on this machine: it computes the torchaudio and
+   torchcodec test suites for most of an hour. The full check runs on GitHub in the pull request.
 5. Merge origin/main (other music branches and the formatter branch land in between; resolve conflicts in `default.nix`,
    `overlays/default.nix`, `README.md`, `scripts/` by keeping both sides), commit, push. No pull request. Do not run
    `act` and no VM tests: the orchestrator does.
@@ -110,7 +112,8 @@ These rules land as `docs/PACKAGING.md` through `feat/editorconfig-formatter`.
 ## 7. Verification
 
 - `nix build .#bitwig-studio6` and its tests green; comparison with nix-packages recorded.
-- `nix flake check -L` and the NUR evaluation green.
+- `nix flake check --no-build`, the named checks and the NUR evaluation green; the full check is green in the pull
+  request.
 - Updater dry run reports `bitwig-studio6` current (or manual for serum2).
 
 ## 8. Risks and rollback
@@ -121,6 +124,7 @@ Revert the merge; nothing consumes the package from here until the nix-config pl
 
 - 2026-12-31: plan written by the orchestrator. Merge position 3 of 4 (toneboosters-archive, audiogridder,
   bitwig-studio6, serum2), after PR #5, `fix/bitwig-agent-root-builder` and `feat/editorconfig-formatter`.
+- 2027-01-01: orchestrator: merged main; the full flake check is left to GitHub (owner's order to save power).
 
 ## 10. Open questions
 
