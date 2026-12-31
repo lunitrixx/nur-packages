@@ -1,0 +1,10 @@
+{
+  "version": "6.1.10",
+  "source": {
+    "type": "page-regex",
+    "url": "https://www.bitwig.com/download/",
+    "regex": "dl/Bitwig%20Studio/(\\d+\\.\\d+\\.\\d+)/installer_linux",
+    "urlTemplate": "https://www.bitwig.com/dl/Bitwig%20Studio/{version}/installer_linux",
+    "hash": "sha256-nw9YWDZ4ZJWQmT2DFHFyi4zf6nDglYCinod3mzLrEOg="
+  }
+}

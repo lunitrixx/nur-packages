@@ -12,7 +12,12 @@
         "aarch64-linux"
       ];
       forAllSystems = lib.genAttrs systems;
-      pkgsFor = system: import nixpkgs { inherit system; };
+      pkgsFor =
+        system:
+        import nixpkgs {
+          inherit system;
+          config = import ./nixpkgs-config.nix;
+        };
       # One treefmt for `nix fmt` and the formatting check, so both always agree.
       treefmtFor =
         system:
