@@ -1,7 +1,7 @@
 # CI: give the NUR evaluation step a nixpkgs without NIX_PATH
 
 Agent profile: claude-haiku
-Status: queued
+Status: running
 
 ## 1. Goal and non-goals
 
