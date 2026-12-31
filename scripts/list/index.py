@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+PKGS = ROOT / "pkgs"
 README = ROOT / "README.md"
 START = "<!-- packages:start -->"
 END = "<!-- packages:end -->"
@@ -57,6 +58,14 @@ def evaluate_packages() -> dict:
     return json.loads(result.stdout)
 
 
+def is_manual(name: str) -> bool:
+    """A package whose version.json has a manual source is updated by hand."""
+    path = PKGS / name / "version.json"
+    if not path.exists():
+        return False
+    return json.loads(path.read_text())["source"]["type"] == "manual"
+
+
 def cell(text: str) -> str:
     return text.replace("|", "\\|").replace("\n", " ")
 
@@ -75,7 +84,7 @@ def render(packages: dict) -> str:
                 for value in (
                     f"`{name}`",
                     info["type"],
-                    info["version"],
+                    info["version"] + (" (manual)" if info.get("manual") else ""),
                     info["description"],
                     info["license"],
                 )
@@ -94,7 +103,10 @@ def replace_block(text: str, body: str) -> str:
 
 
 def main() -> int:
-    table = render(evaluate_packages())
+    packages = evaluate_packages()
+    for name, info in packages.items():
+        info["manual"] = is_manual(name)
+    table = render(packages)
     README.write_text(replace_block(README.read_text(), table))
     print(f"wrote {len(table.splitlines()) - 2} packages to README.md")
     return 0

@@ -116,6 +116,38 @@ class UpdateWithExtension(unittest.TestCase):
         self.assertNotIn("pnpmDepsHash", data)
 
 
+class ManualSource(unittest.TestCase):
+    """A manual source has no release to follow: the updater must not ask GitHub or write anything."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        pkg = Path(self.tmp.name) / "pkgs" / "demo"
+        pkg.mkdir(parents=True)
+        self.data = {
+            "version": "1.0.0",
+            "source": {
+                "type": "manual",
+                "fileName": "demo-1.0.0.tar.xz",
+                "hash": "sha256-old=",
+            },
+        }
+        (pkg / "version.json").write_text(json.dumps(self.data))
+        patcher = mock.patch.object(index, "PKGS", Path(self.tmp.name) / "pkgs")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_manual_package_is_skipped_without_network(self):
+        with mock.patch.object(index, "latest_tag") as latest:
+            self.assertTrue(index.update("demo", check_only=True))
+            self.assertTrue(index.update("demo", check_only=False))
+        latest.assert_not_called()
+        self.assertEqual(index.load("demo"), self.data)
+
+    def test_manual_package_is_still_listed_for_the_run(self):
+        self.assertIn("demo", index.packages_with_versions())
+
+
 class TagToVersion(unittest.TestCase):
     def test_strips_prefix(self):
         self.assertEqual(index.tag_to_version("v0.4.0", "v"), "0.4.0")

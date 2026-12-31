@@ -12,7 +12,14 @@
         "aarch64-linux"
       ];
       forAllSystems = lib.genAttrs systems;
-      pkgsFor = system: import nixpkgs { inherit system; };
+      # serum2 is the only unfree package here. Naming it keeps every other package
+      # under the nixpkgs default; the consumer still has to allow it in its own config.
+      pkgsFor =
+        system:
+        import nixpkgs {
+          inherit system;
+          config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [ "serum2" ];
+        };
     in
     {
       legacyPackages = forAllSystems (system: import ./default.nix { pkgs = pkgsFor system; });
@@ -24,17 +31,21 @@
       overlays.default = import ./overlays;
 
       # Every package's passthru.tests becomes a check named <package>-<test>.
+      # Packages whose archive is fetched by hand cannot build on a checker.
       checks = forAllSystems (
         system:
         let
           pkgs = pkgsFor system;
+          automatic = lib.filterAttrs (
+            _: pkg: !(pkg.passthru.requiresManualDownload or false)
+          ) self.packages.${system};
         in
         lib.listToAttrs (
           lib.concatLists (
             lib.mapAttrsToList (
               name: pkg:
               lib.mapAttrsToList (test: drv: lib.nameValuePair "${name}-${test}" drv) (pkg.tests or { })
-            ) self.packages.${system}
+            ) automatic
           )
         )
         // {

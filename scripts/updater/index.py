@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Keep pkgs/<name>/version.json on the newest GitHub release of its source.
 
-Without arguments every pkgs/*/version.json is updated. With --check nothing is
-written; the exit status is 1 when a newer release exists, 0 when all are current.
+Without arguments every pkgs/*/version.json is updated. Packages with a manual
+source are skipped: their archive has to be downloaded by hand. With --check
+nothing is written; the exit status is 1 when a newer release exists, 0 when all
+are current.
 """
 
 import argparse
@@ -127,9 +129,16 @@ def pnpm_deps_hash(name: str) -> str:
 
 
 def update(name: str, check_only: bool) -> bool:
-    """Return True when the package is current, False when a newer release exists."""
+    """Return True when the package is current, False when a newer release exists.
+
+    A manual source has no release to follow. It is reported as skipped and counts
+    as current, so the scheduled run does not fail on it.
+    """
     data = load(name)
     source = data["source"]
+    if source["type"] == "manual":
+        print(f"{name}: manual source, not checked")
+        return True
     tag = latest_tag(source["owner"], source["repo"], source.get("includePrereleases", False))
     version = tag_to_version(tag, source["tagPrefix"])
     if version == data["version"]:
