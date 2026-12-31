@@ -96,9 +96,9 @@ def manifest_digest(manifest: str, name: str) -> str:
     return digests[0]
 
 
-def extension_hash(owner: str, repo: str, tag: str, asset: str) -> str:
-    """The SRI hash of a release asset, which must match the release's SHA256SUMS."""
-    with urllib.request.urlopen(release_asset_url(owner, repo, tag, "SHA256SUMS"), timeout=30) as response:
+def release_asset_hash(owner: str, repo: str, tag: str, asset: str, checksums: str = "SHA256SUMS") -> str:
+    """The SRI hash of a release asset, which must match the release's checksum manifest."""
+    with urllib.request.urlopen(release_asset_url(owner, repo, tag, checksums), timeout=30) as response:
         manifest = response.read().decode("utf-8")
     sri = prefetch_hash(release_asset_url(owner, repo, tag, asset), unpack=False)
     if base64.b64decode(sri.removeprefix("sha256-")).hex() != manifest_digest(manifest, asset):
@@ -139,10 +139,18 @@ def update(name: str, check_only: bool) -> bool:
         print(f"{name}: {data['version']} -> {version} available")
         return False
 
-    source["hash"] = prefetch_hash(archive_url(source["owner"], source["repo"], tag))
+    # A source may name a release asset instead of the tag archive. The archive has no
+    # vendored submodules, so a project that needs them publishes its source as an asset.
+    # The checksum manifest names the release file that lists the SHA-256 of every asset.
+    checksums = source.get("checksums", "SHA256SUMS")
+    if "asset" in source:
+        asset = source["asset"].format(version=version)
+        source["hash"] = release_asset_hash(source["owner"], source["repo"], tag, asset, checksums)
+    else:
+        source["hash"] = prefetch_hash(archive_url(source["owner"], source["repo"], tag))
     if "extension" in data:
         extension = data["extension"]
-        extension["hash"] = extension_hash(source["owner"], source["repo"], tag, extension["asset"])
+        extension["hash"] = release_asset_hash(source["owner"], source["repo"], tag, extension["asset"], checksums)
     data["version"] = version
     # The pnpm hash comes from a build, and that build reads the new version from disk.
     if "pnpmDepsHash" in data:
