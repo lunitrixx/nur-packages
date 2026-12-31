@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Runs from the top of the working tree. Needs the tools of `nix develop`.
+set -euo pipefail
+
+nix fmt
+python3 scripts/list/index.py
+
+# Only the files that were staged before the formatter ran are restaged;
+# other changes in the tree stay unstaged.
+mapfile -d '' staged < <(git diff --cached -z --name-only --diff-filter=ACMR)
+git add -- README.md "${staged[@]}"
