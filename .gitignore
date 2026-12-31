@@ -1,0 +1,8 @@
+result
+result-*
+.direnv/
+.claude/
+.pi/
+.mcp.json
+.env
+timesheet.md
