@@ -1,7 +1,7 @@
 # Move audiogridder from nixified/nix-packages into this repository
 
 Agent profile: claude-haiku
-Status: running
+Status: review
 
 ## 1. Goal and non-goals
 
@@ -121,6 +121,75 @@ Revert the merge; nothing consumes the package from here until the nix-config pl
 
 - 2026-12-31: plan written by the orchestrator. Merge position 2 of 4 (toneboosters-archive, audiogridder,
   bitwig-studio6, serum2), after PR #5, `fix/bitwig-agent-root-builder` and `feat/editorconfig-formatter`.
+- 2026-12-31, step 1, research (measured by the agent):
+  - Source read: nix-packages `pkgs/by-name/au/audiogridder/package.nix` (952b6c9), `cpuinfo-linux-sleep.patch`,
+    `prepare-before-plugins.patch`; tests `modules/flake/checks/smoke-tests.nix` (entry `audiogridder`) and
+    `modules/flake/checks/audiogridder-e2e-test.nix` with `_audiogridder-e2e/host`.
+  - Upstream releases (`api.github.com/repos/MistaMin/audiogridder/releases`): v1.3.6 is the newest, not a pre-release.
+    v1.3.0 to v1.3.6 each ship `AudioGridder-<v>-source.tar.gz` and `SHA256SUMS.txt`; `/releases/latest` returns v1.3.6.
+    The v1.3.6 source asset has SHA-256 `eabf3a7c...53bb`, SRI `sha256-6r86fC97...TU7s=`, the same hash as the
+    nix-packages package. The checksum manifest is named `SHA256SUMS.txt` (not `SHA256SUMS` as in Bitwig's release).
+  - Tag archive `archive/refs/tags/v1.3.6.tar.gz`: 272 entries, one of them under `JUCE/` (an empty submodule
+    directory). The release source asset: 5828 entries under `JUCE/`. So `fetchFromGitHub` is rejected: the tag
+    archive does not build the plugin. Source type `github-tag` is rejected for the same reason: a tag has no source
+    asset, and the tag archive is the wrong content. The updater's `github-release` gains an `asset` template instead.
+  - nixpkgs (NIX_PATH nixpkgs, `pkgs/by-name/au/`): no `audiogridder`, so the package is `custom`. `lsp-plugins` is
+    in nixpkgs (1.2.37) for the end-to-end test.
+  - Licence: MIT and AGPL-3.0-only (JUCE option). Both are free, so no unfree predicate is needed; `nix flake check` and
+    the NUR evaluation see no unfree package.
+  - Build description: the `CMakeLists.txt` of the release source tarball (cited in `default.nix`). The vendor publishes
+    no Dockerfile or Compose file, so no `docs/vendor-blueprints/` entry.
+  - Rules read in `docs/PACKAGING.md` of `feat/editorconfig-formatter` (not yet on main) and applied: `finalAttrs`,
+    no `rec`, `strictDeps`, `lib.importJSON`, `lib.getExe`, `maintainers = [ ]`, no `sourceProvenance` (built from
+    source, no shipped binary). Nixpkgs manual sections cited there: `stdenv/attributes.md` (fixed-point arguments),
+    `stdenv/meta.chapter.md` (`mainProgram`, `platforms`), `stdenv/passthru.chapter.md` (`passthru.tests`).
+  - Changelog fragments: the repository keeps none (`git ls-tree origin/main`), so none is written.
+- 2026-12-31, step 2, updater: `scripts/updater/index.py` gains the optional `asset` (template with `{version}`) and
+  `checksums` (default `SHA256SUMS`) fields of a `github-release` source. With `asset` the source hash is the verified
+  release asset, not the tag archive. `extension_hash` is renamed `release_asset_hash`, now with the manifest name as a
+  parameter; the Bitwig extension keeps its behaviour. Tests in `scripts/updater/test_index.py`: 19 tests, green.
+  Real check: `release_asset_hash` for v1.3.6 returns the hash in `version.json`; `scripts/updater/index.py --check`
+  reports `audiogridder: 1.3.6 is current`.
+- 2026-12-31, step 3, package: `pkgs/audiogridder/` (`default.nix`, `version.json`, both patches unchanged, `check.nix`
+  for the smoke test ported from `smoke-tests.nix`, `e2e-check.nix` and `e2e-host/` ported from the end-to-end test,
+  whose `_base.nix` import is replaced by the `audiogridder` argument). Registered in `default.nix` and
+  `overlays/default.nix`; README table regenerated with `scripts/list/index.py`.
+  Built here: `nix build .#audiogridder` (nixpkgs rev `0a961f2`, the locked one), 439 compile steps, exit 0.
+  The package is `custom` (see step 1), `version.json` is read by `default.nix` (`importJSON`, version, source
+  URL from `owner`/`repo`/`tagPrefix`/`asset`, `hash`), and the updater writes the same fields.
+- 2026-12-31, step 3, comparison with nix-packages (same nixpkgs, `callPackage` of nix-packages' `package.nix`):
+  - File list: 46 entries, identical in both outputs.
+  - `bin/AudioGridderServer` and `libexec/audiogridder/AudioGridderPluginTray`: byte-identical.
+  - The 9 plugin files (3 VST3, 3 CLAP, 3 LV2) differ in 31 bytes, all of them the embedded output store path
+    (`/nix/store/<hash>-audiogridder-1.3.6/libexec/...`, from the tray-app patch). With the output hash replaced by the
+    other one, all 9 are byte-identical. The output hash differs: this recipe sets `strictDeps = true`, the
+    nix-packages recipe does not, and that is the only deliberate change to the build recipe. Inputs, patches, flags
+    and build commands are the same in both.
+- 2026-12-31, step 3, tests:
+  - `nix build .#checks.x86_64-linux.audiogridder-smoke`: green. Log: 1031 resolved shared-library lines, none
+    "not found".
+  - `nix build .#checks.x86_64-linux.audiogridder-e2e.driver`: green (exit 0). The host (`e2e-host`) compiles, the
+    NixOS test script passes the linter. The VM itself was not run: the plan leaves VM tests to the orchestrator.
+  - Smoke run of the built server, `AudioGridderServer -server` with a scratch `HOME` for 15 s: it keeps running
+    (killed by `timeout`, not crashed), logs `server started: ID=0, PORT=55056` and scans the installed VST3 plugins.
+- 2026-12-31, step 4, checks:
+  - `python3 -m unittest discover -s scripts/updater -p 'test_*.py'`: 19 tests, OK. `scripts/list`: 2 tests, OK.
+  - `nix build .#checks.x86_64-linux.scripts-unit-tests`: exit 0.
+  - `nix flake check --no-build`: all outputs evaluate ("all checks passed"); aarch64 omitted by nix (not built here).
+    A full `nix flake check -L` would also run the audiogridder VM test, which step 5 leaves to the orchestrator.
+  - NUR evaluation command of `.github/workflows/build.yml`: exit 0; the XML lists `audiogridder` 1.3.6.
+  - `nixfmt --check` (the flake's formatter, 1.5.0) on the changed `.nix` files: clean. `nix fmt` was not run over
+    the repository: the formatter branch (`feat/editorconfig-formatter`) is not on main yet.
+  - Updater: `python3 scripts/updater/index.py --check` reports `audiogridder: 1.3.6 is current`.
+  - Real network check of the updater's new path: `release_asset_hash` for v1.3.6 returns the hash in `version.json`.
+- 2026-12-31, step 5: `origin/main` (fetched, `8bb8ca9`) is already contained in this branch: nothing to merge.
+  `feat/editorconfig-formatter`, `fix/bitwig-agent-root-builder` and PR #5 are not on main, so their rules are applied
+  from the branch's `docs/PACKAGING.md` and no formatter run covers the repository. Three commits on this branch
+  (updater, package, plan); no pull request.
+- Deviations from the plan, for the orchestrator: (a) the e2e test is kept in `passthru.tests` as `e2e`, but
+  `nix build` of the full VM test is not run here; (b) the e2e host takes `audiogridder.buildInputs` instead of a
+  duplicated list; (c) the plan's comment "(see the progress log)" was dropped from the tray-path comment because the
+  log lives in another repository.
 
 ## 10. Open questions
 
