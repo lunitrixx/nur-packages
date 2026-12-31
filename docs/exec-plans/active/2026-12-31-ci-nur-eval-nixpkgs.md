@@ -1,7 +1,7 @@
 # CI: give the NUR evaluation step a nixpkgs without NIX_PATH
 
 Agent profile: claude-haiku
-Status: review
+Status: queued
 
 ## 1. Goal and non-goals
 
@@ -95,3 +95,13 @@ Only CI changes; revert the commit.
 ## 10. Open questions
 
 None.
+- 2026-12-31 evening, orchestrator, reopened: act run (act 0.2.99, image catthehacker/ubuntu:act-24.04-20261229,
+  rootful Podman) on main plus this branch plus fix/bitwig-agent-root-builder: Flake check and NUR evaluation green,
+  but the next step "Build all packages" (`nix-build ci.nix --no-out-link`) fails with "file 'nixpkgs' was not found in
+  the Nix search path": `ci.nix` defaults `pkgs ? import <nixpkgs> { }`, and the runner has no NIX_PATH. Same cause
+  as the NUR step. Fix it once for the whole job (for example a first step that writes `NIX_PATH=nixpkgs=<flake-locked
+  outPath>` to `$GITHUB_ENV`, then both steps use it) instead of a second copy of the eval line. Run the job with act
+  from a fresh clone (not a worktree; act cannot read a worktree's .git file):
+  `nix run nixpkgs#act -- -j check -P ubuntu-latest=catthehacker/ubuntu:act-24.04-20261229 --container-daemon-socket -`
+  with DOCKER_HOST=unix:///run/podman/podman.sock, merged with origin/fix/bitwig-agent-root-builder; it must end in
+  "Job succeeded". Log the act result here, move the plan back to completed, push.
