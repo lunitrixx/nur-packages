@@ -164,6 +164,9 @@ Revert the merge; nothing consumes the package from here until the nix-config pl
    says to build the package first and wait for that merge. Until it lands, `version.json` of this branch is the target
    form and the updater of this branch cannot read it. Asked: merge `feat/toneboosters-archive` into `main` first (merge
    position 2 of 4), then the agent merges `origin/main` into this branch and runs the updater tests and dry run.
-2. Launcher wrapper. Who: the owner. nixpkgs prefixes `LD_LIBRARY_PATH` with alsa-lib, fontconfig and freetype in the
-   launcher (see the research entry). This package does not, so its output equals the replaced build. Should the wrapper
-   take the nixpkgs prefix? That would change the launcher and make the output differ from the replaced build.
+   Answer 2027-01-01 (orchestrator): `feat/toneboosters-archive` is pushed at `6e7b92b` on the new main and its pull
+   request is open; it is squash merged within the hour. The agent stops and waits for the orchestrator's message that it
+   is on `main`; no monitor runs meanwhile.
+2. Launcher wrapper: answered 2027-01-01 by the orchestrator: no. The launcher stays as in the replaced build, so the
+   output stays identical. Open point for later: nixpkgs prefixes `LD_LIBRARY_PATH` with alsa-lib, fontconfig and freetype
+   in the launcher (see the research entry). Revisit when the output no longer has to equal the replaced build.
