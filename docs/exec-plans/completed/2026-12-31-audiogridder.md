@@ -1,7 +1,7 @@
 # Move audiogridder from nixified/nix-packages into this repository
 
 Agent profile: claude-haiku
-Status: review
+Status: done
 
 ## 1. Goal and non-goals
 
