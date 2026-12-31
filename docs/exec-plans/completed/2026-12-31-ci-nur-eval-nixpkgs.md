@@ -87,6 +87,10 @@ Only CI changes; revert the commit.
 - 2026-12-31: reviewer subagent: this session has no `reviewer` agent type, so no independent review ran.
 - 2026-12-31: `Status:` set to `review`; plan moved to `docs/exec-plans/completed/`. The pull request `check` job
   (section 7) is still to be confirmed after the push.
+- 2026-12-31: owner rewrote the history of `main`; this branch was rebased onto it and force-pushed. The README
+  commit (a credit line removed on the owner's order) became empty on the new base and was dropped. The CI commit
+  is the branch's only commit ahead of `main`. Pushed to `origin/fix/ci-nur-eval-nixpkgs`; the PR is opened by the
+  orchestrator, which is also where the `check` run starts (the push itself no longer triggers a run).
 
 ## 10. Open questions
 
