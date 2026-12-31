@@ -32,15 +32,17 @@ let
 
   # The Vite build of web/ writes to ../muscriptor/web_dist, which the Python
   # wheel ships as package data (see [tool.hatch.build] in pyproject.toml).
-  web = stdenv.mkDerivation {
+  web = stdenv.mkDerivation (finalAttrs: {
     pname = "muscriptor-web";
     inherit version src;
 
+    strictDeps = true;
+
     pnpmRoot = "web";
     pnpmDeps = fetchPnpmDeps {
-      pname = "muscriptor-web";
-      inherit version src pnpm;
-      sourceRoot = "${src.name}/web";
+      inherit (finalAttrs) pname version src;
+      inherit pnpm;
+      sourceRoot = "${finalAttrs.src.name}/web";
       fetcherVersion = 5;
       hash = versionInfo.pnpmDepsHash;
     };
@@ -66,68 +68,74 @@ let
       cp -r muscriptor/web_dist $out
       runHook postInstall
     '';
-  };
-
-  python = python313;
-  package = python.pkgs.buildPythonApplication {
-    pname = "muscriptor";
-    inherit version src;
-    pyproject = true;
-
-    build-system = with python.pkgs; [ hatchling ];
-
-    dependencies =
-      with python.pkgs;
-      [
-        torch
-        numpy
-        einops
-        mido
-        packaging
-        safetensors
-        huggingface-hub
-        typer
-        fastapi
-        httpx
-        python-multipart
-        soundfile
-        beat-this
-      ]
-      ++ uvicorn.optional-dependencies.standard
-      ++ [ python.pkgs.uvicorn ];
-
-    preBuild = ''
-      cp -r ${web} muscriptor/web_dist
-    '';
-
-    nativeBuildInputs = [ makeWrapper ];
-
-    makeWrapperArgs = [
-      "--prefix"
-      "PATH"
-      ":"
-      (lib.makeBinPath [ fluidsynth ])
-      "--set-default"
-      "MUSCRIPTOR_MUSESCORE"
-      "${musescore}/bin/mscore"
-    ];
-
-    passthru = {
-      packageType = "custom";
-      inherit web;
-      tests.serve = callPackage ./serve-check.nix {
-        inherit python;
-        muscriptor = package;
-      };
-    };
-
-    meta = {
-      description = "Music transcription to MIDI and sheet music using a transformer language model";
-      homepage = "https://github.com/muscriptor/muscriptor";
-      changelog = "https://github.com/muscriptor/muscriptor/releases/tag/v${version}";
-      license = lib.licenses.mit;
-      mainProgram = "muscriptor";
-    };
-  };
+  });
 in
-package
+python313.pkgs.buildPythonApplication (finalAttrs: {
+  pname = "muscriptor";
+  inherit version src;
+  pyproject = true;
+
+  build-system = with python313.pkgs; [ hatchling ];
+
+  # Python sets strictDeps itself (mk-python-derivation.nix), so it is not set here.
+  dependencies =
+    (with python313.pkgs; [
+      torch
+      numpy
+      einops
+      mido
+      packaging
+      safetensors
+      huggingface-hub
+      typer
+      fastapi
+      httpx
+      python-multipart
+      soundfile
+      beat-this
+      uvicorn
+    ])
+    ++ python313.pkgs.uvicorn.optional-dependencies.standard;
+
+  preBuild = ''
+    cp -r ${web} muscriptor/web_dist
+  '';
+
+  nativeBuildInputs = [ makeWrapper ];
+
+  # The wrapper refers to these programs by store path and the runtime needs them,
+  # so they belong to the closure as build inputs; the build never runs them.
+  buildInputs = [
+    fluidsynth
+    musescore
+  ];
+
+  makeWrapperArgs = [
+    "--prefix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [ fluidsynth ])
+    "--set-default"
+    "MUSCRIPTOR_MUSESCORE"
+    (lib.getExe' musescore "mscore")
+  ];
+
+  passthru = {
+    packageType = "custom";
+    inherit web;
+    tests.serve = callPackage ./serve-check.nix {
+      python = python313;
+      muscriptor = finalAttrs.finalPackage;
+    };
+  };
+
+  meta = {
+    description = "Music transcription to MIDI and sheet music using a transformer language model";
+    homepage = "https://github.com/muscriptor/muscriptor";
+    changelog = "https://github.com/muscriptor/muscriptor/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.mit;
+    mainProgram = "muscriptor";
+    platforms = lib.platforms.linux;
+    maintainers = [ ];
+  };
+})
