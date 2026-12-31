@@ -18,6 +18,32 @@
           inherit system;
           config = import ./nixpkgs-config.nix;
         };
+      # One treefmt for `nix fmt` and the formatting check, so both always agree.
+      treefmtFor =
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
+        pkgs.treefmt.withConfig {
+          name = "treefmt";
+          runtimeInputs = [
+            pkgs.nixfmt
+            pkgs.ruff
+          ];
+          settings = {
+            on-unmatched = "info";
+            global.excludes = [ "docs/vendor-blueprints/**" ];
+            formatter.nixfmt = {
+              command = "nixfmt";
+              includes = [ "*.nix" ];
+            };
+            formatter.ruff = {
+              command = "ruff";
+              options = [ "format" ];
+              includes = [ "*.py" ];
+            };
+          };
+        };
     in
     {
       legacyPackages = forAllSystems (system: import ./default.nix { pkgs = pkgsFor system; });
@@ -43,6 +69,21 @@
           )
         )
         // {
+          formatting = (treefmtFor system).check ./.;
+
+          # The table is rendered from the same metadata expression that index.py
+          # evaluates; the packages are not built, only their attributes read.
+          readme-current =
+            let
+              packagesJson = pkgs.writeText "packages.json" (
+                builtins.toJSON (import ./scripts/list/extract.nix self.packages.${system})
+              );
+            in
+            pkgs.runCommand "readme-current" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+              python3 ${./.}/scripts/list/index.py --check --packages-json ${packagesJson}
+              touch $out
+            '';
+
           scripts-unit-tests =
             pkgs.runCommand "scripts-unit-tests" { nativeBuildInputs = [ pkgs.python3 ]; }
               ''
@@ -54,6 +95,33 @@
         }
       );
 
-      formatter = forAllSystems (system: (pkgsFor system).nixfmt);
+      formatter = forAllSystems treefmtFor;
+
+      devShells = forAllSystems (
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
+        {
+          default = pkgs.mkShell {
+            packages = [
+              pkgs.python3
+              pkgs.nix
+              pkgs.git
+              (treefmtFor system)
+              pkgs.ruff
+              pkgs.nixfmt
+            ];
+            # The hook is versioned in .githooks; this points git at it only inside this
+            # repository, and setting it again is a no-op.
+            shellHook = ''
+              top=$(git rev-parse --show-toplevel 2>/dev/null || true)
+              if [ -n "$top" ] && [ -x "$top/.githooks/pre-commit" ]; then
+                git -C "$top" config core.hooksPath .githooks
+              fi
+            '';
+          };
+        }
+      );
     };
 }

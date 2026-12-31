@@ -40,15 +40,17 @@ class ManifestDigest(unittest.TestCase):
 
 class ExtensionHash(unittest.TestCase):
     def test_returns_sri_when_asset_matches_manifest(self):
-        with mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())), mock.patch.object(
-            index, "prefetch_hash", return_value=sri(EXTENSION_HEX)
+        with (
+            mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())),
+            mock.patch.object(index, "prefetch_hash", return_value=sri(EXTENSION_HEX)),
         ):
             self.assertEqual(index.extension_hash("o", "r", "v1", "BitwigAgent.bwextension"), sri(EXTENSION_HEX))
 
     def test_mismatch_with_manifest_is_rejected(self):
         other = "0" * 64
-        with mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())), mock.patch.object(
-            index, "prefetch_hash", return_value=sri(other)
+        with (
+            mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())),
+            mock.patch.object(index, "prefetch_hash", return_value=sri(other)),
         ):
             with self.assertRaises(RuntimeError):
                 index.extension_hash("o", "r", "v1", "BitwigAgent.bwextension")
@@ -99,11 +101,12 @@ class UpdateWithExtension(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def test_source_and_extension_hashes_move_with_the_version(self):
-        with mock.patch.object(index, "latest_tag", return_value="v1.1.0") as latest, mock.patch.object(
-            index, "prefetch_hash", return_value="sha256-src="
-        ) as prefetch, mock.patch.object(index, "extension_hash", return_value="sha256-ext=") as extension, mock.patch.object(
-            index, "pnpm_deps_hash"
-        ) as pnpm:
+        with (
+            mock.patch.object(index, "latest_tag", return_value="v1.1.0") as latest,
+            mock.patch.object(index, "prefetch_hash", return_value="sha256-src=") as prefetch,
+            mock.patch.object(index, "extension_hash", return_value="sha256-ext=") as extension,
+            mock.patch.object(index, "pnpm_deps_hash") as pnpm,
+        ):
             index.update("demo", check_only=False)
         latest.assert_called_once_with("o", "r", True)
         prefetch.assert_called_once_with("https://github.com/o/r/archive/refs/tags/v1.1.0.tar.gz")
@@ -152,7 +155,9 @@ class PageVersion(unittest.TestCase):
 class FileHash(unittest.TestCase):
     def test_returns_sri_of_downloaded_bytes(self):
         with mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(b"abc")):
-            self.assertEqual(index.file_hash("https://example.org/a.tar.gz"), "sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=")
+            self.assertEqual(
+                index.file_hash("https://example.org/a.tar.gz"), "sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="
+            )
 
     def test_sends_the_given_user_agent(self):
         with mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(b"abc")) as urlopen:
@@ -183,11 +188,14 @@ class UpdateFromPage(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def test_newer_page_version_moves_the_archive_hash(self):
-        with mock.patch.object(index, "page_version", return_value="2.10.1") as page, mock.patch.object(
-            index, "file_hash", return_value="sha256-new="
-        ) as download:
+        with (
+            mock.patch.object(index, "page_version", return_value="2.10.1") as page,
+            mock.patch.object(index, "file_hash", return_value="sha256-new=") as download,
+        ):
             self.assertFalse(index.update("demo", check_only=False))
-        page.assert_called_once_with("https://example.org/changelog.html", PAGE_PATTERN, "Mozilla/5.0 (X11; Linux x86_64)")
+        page.assert_called_once_with(
+            "https://example.org/changelog.html", PAGE_PATTERN, "Mozilla/5.0 (X11; Linux x86_64)"
+        )
         download.assert_called_once_with(
             "https://example.org/downloads/TB_Archive_v2.10.1_linux.tar.gz", "Mozilla/5.0 (X11; Linux x86_64)"
         )
@@ -198,13 +206,19 @@ class UpdateFromPage(unittest.TestCase):
         self.assertEqual(data["source"]["userAgent"], self.data["source"]["userAgent"])
 
     def test_current_page_version_is_not_written(self):
-        with mock.patch.object(index, "page_version", return_value="2.1.8"), mock.patch.object(index, "file_hash") as download:
+        with (
+            mock.patch.object(index, "page_version", return_value="2.1.8"),
+            mock.patch.object(index, "file_hash") as download,
+        ):
             self.assertTrue(index.update("demo", check_only=False))
         download.assert_not_called()
         self.assertEqual(index.load("demo"), self.data)
 
     def test_check_mode_reports_newer_page_version_without_writing(self):
-        with mock.patch.object(index, "page_version", return_value="2.10.1"), mock.patch.object(index, "file_hash") as download:
+        with (
+            mock.patch.object(index, "page_version", return_value="2.10.1"),
+            mock.patch.object(index, "file_hash") as download,
+        ):
             self.assertFalse(index.update("demo", check_only=True))
         download.assert_not_called()
         self.assertEqual(index.load("demo"), self.data)

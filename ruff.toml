@@ -1,0 +1,2 @@
+# The Python code of this repository is written to 120 columns; ruff's default of 88 would reflow it.
+line-length = 120
