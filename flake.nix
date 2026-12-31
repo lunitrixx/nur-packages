@@ -68,6 +68,11 @@
             ) self.packages.${system}
           )
         )
+        # A package without tests is built as a check of its own, so the flake
+        # check builds it even when ci.nix leaves it out of the cache.
+        // lib.mapAttrs (_: pkg: pkg) (
+          lib.filterAttrs (_: pkg: (pkg.tests or { }) == { }) self.packages.${system}
+        )
         // {
           formatting = (treefmtFor system).check ./.;
 
@@ -92,6 +97,8 @@
                 python3 -m unittest discover -s list -p 'test_*.py'
                 touch $out
               '';
+          # The public Cachix cache receives only what ci.nix selects.
+          ci-free-only = import ./tests/free.nix { inherit pkgs; };
         }
       );
 
