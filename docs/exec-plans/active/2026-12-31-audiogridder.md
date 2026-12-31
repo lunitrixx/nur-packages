@@ -72,6 +72,21 @@ in a comment.
 
 Updater: Use `github-release` if every tag has a release with the source tarball asset (check); otherwise add the source type `github-tag` (regex over tags) with tests.
 
+## Code quality
+
+Owner, 2026-12-31: "Ich will ja nur die Struktur, aber besseren Code, also auch besseren Nix-Code." Rules for every package here (read the nixpkgs manual of the locked nixpkgs for each point, cite the section in your progress log):
+- `stdenv.mkDerivation (finalAttrs: { ... })` / `buildPythonApplication` with `finalAttrs` or `rec`-free attributes; never `rec`.
+- No `with pkgs;` or `with lib;` at file level; `with python3Packages; [ ... ]` only inside a list.
+- Version, source and hashes only from `version.json` via `lib.importJSON ./version.json`; nothing duplicated in Nix.
+- `strictDeps = true` where the builder supports it; `nativeBuildInputs` vs `buildInputs` correct.
+- `meta`: description, homepage, changelog (if upstream has one), license, `sourceProvenance` for binaries
+  (`lib.sourceTypes.binaryNativeCode`), platforms, `mainProgram` where there is a program; `maintainers` empty.
+- Tests in `passthru.tests`; `lib.getExe`/`lib.getExe'` instead of hand-written `${pkg}/bin/x` paths.
+- No `builtins.fetch*` or IFD; fixed-output fetchers only; no network in builds.
+- Comments explain decisions only.
+
+These rules land as `docs/PACKAGING.md` through `feat/editorconfig-formatter`.
+
 ## 5. Files to touch
 
 - `pkgs/audiogridder/` (new: `default.nix`, `version.json`, patches and test files as needed)
