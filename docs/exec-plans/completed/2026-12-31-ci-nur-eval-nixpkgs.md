@@ -1,7 +1,7 @@
 # CI: give the NUR evaluation step a nixpkgs without NIX_PATH
 
 Agent profile: claude-haiku
-Status: running
+Status: review
 
 ## 1. Goal and non-goals
 
@@ -91,6 +91,23 @@ Only CI changes; revert the commit.
   commit (a credit line removed on the owner's order) became empty on the new base and was dropped. The CI commit
   is the branch's only commit ahead of `main`. Pushed to `origin/fix/ci-nur-eval-nixpkgs`; the PR is opened by the
   orchestrator, which is also where the `check` run starts (the push itself no longer triggers a run).
+- 2026-12-31 evening, reopened: new step "Pin NIX_PATH to the flake lock" right after Install Nix writes
+  `NIX_PATH=nixpkgs=<locked outPath>` to `$GITHUB_ENV`; the NUR evaluation lost its own `-I nixpkgs=` lookup and uses
+  `<nixpkgs>` from NIX_PATH, so `ci.nix` and the NUR step share one source. Committed as `ea21e1b`.
+- Local check of the reopened change, with `env -u NIX_PATH` for the pin step: the pin step wrote to a scratch
+  GITHUB_ENV file and exit 0; the NUR step with that NIX_PATH exit 0; `nix-build ci.nix --no-out-link` exit 0
+  (result `/nix/store/kxzi87qvfaxqph9v02nnqgg3r4dk4y1z-nur-packages-ci`).
+- act: fresh clone of this branch (not the worktree), merged with `origin/fix/bitwig-agent-root-builder` in the clone
+  only (merge commit `194f19f`, not pushed), `act -j check` with the podman socket (act 0.2.99, image
+  catthehacker/ubuntu:act-24.04-20261229). Result: "Job succeeded", 0 failed steps. Steps: Pin NIX_PATH to the flake
+  lock, Flake check (19.9 s), NUR evaluation, Build all packages, all success. Log: the scratch clone's `act.log`
+  under the orchestrator's scratchpad. The job run is the check of section 7 for the branch's content; the PR's own
+  `check` run is still to be confirmed after the push.
+- README.md still shows the NUR command with `-I nixpkgs=<locked nixpkgs>`; that form still runs, so it was left as is.
+- No changelog fragment: the repository has no changelog directory.
+- Reviewer subagent: none in this session (see the earlier entry); no independent review ran for the reopened change.
+- 2026-12-31 evening: `Status:` set to `review`; plan moved to `docs/exec-plans/completed/`; pushed to
+  `origin/fix/ci-nur-eval-nixpkgs`.
 
 ## 10. Open questions
 
