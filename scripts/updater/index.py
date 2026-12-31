@@ -108,10 +108,7 @@ def release_asset_hash(owner: str, repo: str, tag: str, asset: str, checksums: s
 
 def pnpm_deps_hash(name: str) -> str:
     """Build the package's web sub-derivation with a fake hash and read the real one."""
-    expression = (
-        "(builtins.getFlake (toString ./.)).packages.${builtins.currentSystem}."
-        f"{name}.web"
-    )
+    expression = f"(builtins.getFlake (toString ./.)).packages.${{builtins.currentSystem}}.{name}.web"
     result = subprocess.run(
         ["nix", "build", "--no-link", "--impure", "--expr", expression],
         cwd=ROOT,

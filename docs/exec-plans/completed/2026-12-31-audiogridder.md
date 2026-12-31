@@ -122,13 +122,13 @@ Revert the merge; nothing consumes the package from here until the nix-config pl
 - 2026-12-31: plan written by the orchestrator. Merge position 2 of 4 (toneboosters-archive, audiogridder,
   bitwig-studio6, serum2), after PR #5, `fix/bitwig-agent-root-builder` and `feat/editorconfig-formatter`.
 - 2026-12-31, step 1, research (measured by the agent):
-  - Source read: nix-packages `pkgs/by-name/au/audiogridder/package.nix` (952b6c9), `cpuinfo-linux-sleep.patch`,
+  - Source read: the previous package's `package.nix` (952b6c9), `cpuinfo-linux-sleep.patch`,
     `prepare-before-plugins.patch`; tests `modules/flake/checks/smoke-tests.nix` (entry `audiogridder`) and
     `modules/flake/checks/audiogridder-e2e-test.nix` with `_audiogridder-e2e/host`.
   - Upstream releases (`api.github.com/repos/MistaMin/audiogridder/releases`): v1.3.6 is the newest, not a pre-release.
     v1.3.0 to v1.3.6 each ship `AudioGridder-<v>-source.tar.gz` and `SHA256SUMS.txt`; `/releases/latest` returns v1.3.6.
     The v1.3.6 source asset has SHA-256 `eabf3a7c...53bb`, SRI `sha256-6r86fC97...TU7s=`, the same hash as the
-    nix-packages package. The checksum manifest is named `SHA256SUMS.txt` (not `SHA256SUMS` as in Bitwig's release).
+    previous package. The checksum manifest is named `SHA256SUMS.txt` (not `SHA256SUMS` as in Bitwig's release).
   - Tag archive `archive/refs/tags/v1.3.6.tar.gz`: 272 entries, one of them under `JUCE/` (an empty submodule
     directory). The release source asset: 5828 entries under `JUCE/`. So `fetchFromGitHub` is rejected: the tag
     archive does not build the plugin. Source type `github-tag` is rejected for the same reason: a tag has no source
@@ -157,13 +157,13 @@ Revert the merge; nothing consumes the package from here until the nix-config pl
   Built here: `nix build .#audiogridder` (nixpkgs rev `0a961f2`, the locked one), 439 compile steps, exit 0.
   The package is `custom` (see step 1), `version.json` is read by `default.nix` (`importJSON`, version, source
   URL from `owner`/`repo`/`tagPrefix`/`asset`, `hash`), and the updater writes the same fields.
-- 2026-12-31, step 3, comparison with nix-packages (same nixpkgs, `callPackage` of nix-packages' `package.nix`):
+- 2026-12-31, step 3, comparison with the previous package (same nixpkgs, `callPackage` of the previous package's `package.nix`):
   - File list: 46 entries, identical in both outputs.
   - `bin/AudioGridderServer` and `libexec/audiogridder/AudioGridderPluginTray`: byte-identical.
   - The 9 plugin files (3 VST3, 3 CLAP, 3 LV2) differ in 31 bytes, all of them the embedded output store path
     (`/nix/store/<hash>-audiogridder-1.3.6/libexec/...`, from the tray-app patch). With the output hash replaced by the
     other one, all 9 are byte-identical. The output hash differs: this recipe sets `strictDeps = true`, the
-    nix-packages recipe does not, and that is the only deliberate change to the build recipe. Inputs, patches, flags
+    previous recipe does not, and that is the only deliberate change to the build recipe. Inputs, patches, flags
     and build commands are the same in both.
 - 2026-12-31, step 3, tests:
   - `nix build .#checks.x86_64-linux.audiogridder-smoke`: green. Log: 1031 resolved shared-library lines, none
@@ -188,9 +188,14 @@ Revert the merge; nothing consumes the package from here until the nix-config pl
   (updater, package, plan); no pull request.
 - Deviations from the plan, for the orchestrator: (a) the e2e test is kept in `passthru.tests` as `e2e`, but
   `nix build` of the full VM test is not run here; (b) the e2e host takes `audiogridder.buildInputs` instead of a
-  duplicated list; (c) the plan's comment "(see the progress log)" was dropped from the tray-path comment because the
-  log lives in another repository.
+  duplicated list; (c) a comment that pointed to a log outside this repository was dropped from the tray-path comment.
 
 ## 10. Open questions
 
 None for the agent.
+- 2026-12-31, step 5 again, after `origin/main` moved to `df84dba` (#8 formatter, packaging rules, pre-commit hook,
+  readme-current and formatting checks; #5, #7 merged before it): merged into the branch. One conflict, in
+  `scripts/updater/test_index.py`: main had only reformatted the `with` statement (parenthesised form, ruff); the
+  resolution keeps that form with this branch's `release_asset_hash` names. `nix fmt` (ruff on the updater tests) then
+  changed that file; the package files were already clean. `python3 scripts/list/index.py` regenerated the README
+  table without a change; `index.py --check` passes. The package follows `docs/PACKAGING.md`: no change was needed.
