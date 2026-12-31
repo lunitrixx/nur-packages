@@ -72,10 +72,9 @@ python3Packages.buildPythonApplication (finalAttrs: {
     export PATH="$out/bin:$PATH"
   '';
 
-  # The AUR recipe leaves these two out as well: they check the packaging and
-  # release tooling of the repository, which the installed package does not
-  # contain. The rest runs without a Bitwig host; pyproject.toml already
-  # excludes the local_resource tests.
+  # These two check the packaging and release tooling of the upstream
+  # repository, which the installed package does not contain. The rest runs
+  # without a Bitwig host; pyproject.toml already excludes the local_resource tests.
   disabledTestPaths = [
     "tests/test_aur_workflow.py"
     "tests/test_release.py"
