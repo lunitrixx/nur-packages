@@ -80,6 +80,16 @@ python3Packages.buildPythonApplication (finalAttrs: {
     "tests/test_release.py"
   ];
 
+  # The harness writes the account name as <user> into the transcript it records
+  # (scripts/native/transcript.py), and it takes the name from passwd, not from
+  # the environment. Run as root, as in an act job container, the name is "root",
+  # which is also the JSON key of the project key's root note, so the recording
+  # no longer matches its fixture. Builds as a build user pass; the name cannot be
+  # set from here without patching upstream, so the test is left out everywhere.
+  disabledTests = [
+    "test_a_scenario_records_every_exchange_and_gives_a_readback_verdict_the_record_commits"
+  ];
+
   pythonImportsCheck = [ "bitwig_agent" ];
 
   postInstall = ''
