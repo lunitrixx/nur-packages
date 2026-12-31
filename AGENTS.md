@@ -28,6 +28,23 @@ Map of this repository for AI coding agents. Keep this file short.
 - Never bypass git hooks.
 - English only in code, comments, commits and pull requests. No em or en dashes, no emojis.
 - Comments explain why, never what.
+- Packaging rules (finalAttrs, `with` scope, `lib.getExe`, `passthru.tests`, `meta`): `docs/PACKAGING.md`.
+
+## Repository rules
+
+- One package per branch and per pull request. The branch is `feat/<package>` or `fix/<package>`.
+- Every package is `pkgs/<name>/default.nix` plus `pkgs/<name>/version.json`. Version, sources and hashes live only in
+  `version.json`; `scripts/updater` keeps it current. A package whose source cannot be fetched uses the source type
+  `manual`.
+- Code quality: `docs/PACKAGING.md`. Scripts use the Python standard library only, with `unittest` tests; no other
+  runtime and no dependencies.
+- A workflow change runs locally with `act` on the Podman socket before it is pushed. Online runs are red only for real
+  faults.
+- Modules (home-manager, NixOS) go to `modules/<name>/` only when a package needs configuration to be usable. Options
+  have defaults and a `package` option; nothing is active without `enable`. No personal paths or names, no empty
+  placeholders.
+- Pre-commit hook (`.githooks/`, set by `nix develop`) runs `nix fmt` and `scripts/list/index.py`; `nix flake check` has `readme-current` (`index.py --check`) and `formatting`.
+- Never name another repository as the model or inspiration of this one, in any file, plan, commit or pull request.
 
 ## Plans
 
