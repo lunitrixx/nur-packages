@@ -50,6 +50,7 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
   is the evaluation the NUR runs. The `-I "$PWD"` is needed in restricted evaluation for the repository's own files.
 - `python3 scripts/updater/index.py [--check] [package...]` moves `pkgs/<name>/version.json` to the newest GitHub release.
 - `python3 scripts/list/index.py` regenerates the package table above.
+- `npx --yes --package=renovate@45.47.1 -- renovate-config-validator renovate.json` checks the Renovate configuration.
 
 ## Licence
 

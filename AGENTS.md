@@ -28,6 +28,8 @@ Map of this repository for AI coding agents. Keep this file short.
 - Never bypass git hooks.
 - English only in code, comments, commits and pull requests. No em or en dashes, no emojis.
 - Comments explain why, never what.
+- Renovate (`renovate.json`) opens the pull requests for the pinned GitHub Actions and `flake.lock` and merges them once
+  `check` is green. Package versions stay with `scripts/updater`.
 
 ## Plans
 
