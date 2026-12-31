@@ -1,6 +1,6 @@
 # Packaging rules and their application to muscriptor and bitwig-agent
 
-Status: running
+Status: review
 
 ## 1. Goal and non-goals
 
@@ -116,6 +116,27 @@ Rejected alternatives:
 - 2026-12-31: plan written. Research of the locked nixpkgs manual done (see section 3); the owner's rule
   "`sourceProvenance` = `binaryNativeCode`" is replaced by `binaryBytecode` for the Java extension, with the reason in
   section 3.
+
+- 2026-12-31, docs: `docs/PACKAGING.md` written with the manual references (commit `ebc9820`), linked from README and
+  AGENTS.md. Two references could not be found in the manual and are stated as such in the document: the `with` scope
+  rule (repository rule, the manual has none) and `lib.importJSON` (exported by `lib/default.nix`, no manual page).
+- 2026-12-31, deviations from the owner's list: `sourceProvenance` for bitwig-agent is `binaryBytecode`, not
+  `binaryNativeCode`: the extension is a zip of Java `.class` files, and the manual names Java `.jar` for
+  `binaryBytecode`. Python packages do not set `strictDeps`: mk-python-derivation.nix defaults it to true and warns on an
+  explicit value. `maintainers = [ ];` set explicitly. `platforms = lib.platforms.linux` for both (the flake builds and
+  tests Linux systems only).
+- 2026-12-31, refactor (commit `0b1586b`, follow-up `5650b7c` removes a named recipe from a comment in bitwig-agent):
+  `finalAttrs` in both packages and in the web build; no `rec`; `lib.getExe` and `lib.getExe'` in the tests and the
+  wrapper; `with` only as a whole list or in parentheses; test derivations list their programs in `nativeBuildInputs`;
+  muscriptor's fluidsynth and musescore in `buildInputs`; `passthru.tests` take `finalAttrs.finalPackage`.
+- 2026-12-31, verified: `nix build .#muscriptor .#bitwig-agent` exit 0; `checks.x86_64-linux.bitwig-agent-smoke` exit 0;
+  `checks.x86_64-linux.muscriptor-serve` exit 0 (serve test, python env built); `nix flake check` exit 0; `nix-build ci.nix`
+  exit 0; NUR evaluation exit 0; `nix fmt` changes nothing; aarch64 `drvPath` evaluates for both packages.
+  Runtime closures: 401 store paths for muscriptor and 112 for bitwig-agent before and after; the same package names in
+  both (compared with the hash removed). The muscriptor store path changed because its derivation changed (buildInputs);
+  the wrapper's PATH lines are in a different order because the `dependencies` list is ordered differently.
+- 2026-12-31, not done: no reviewer subagent available (no `reviewer` type in this agent's tools). No browser output.
+  The owner's second order (AGENTS.md "Repository rules", commit `1c31933`) is in the branch.
 
 ## 10. Open questions
 
