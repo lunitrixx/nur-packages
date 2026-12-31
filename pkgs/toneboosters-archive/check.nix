@@ -1,4 +1,5 @@
 {
+  lib,
   runCommand,
   glibc,
   toneboosters-archive,
@@ -9,6 +10,7 @@
 runCommand "toneboosters-archive-smoke"
   {
     preferLocalBuild = true;
+    strictDeps = true;
     nativeBuildInputs = [ glibc.bin ];
   }
   ''
@@ -16,7 +18,7 @@ runCommand "toneboosters-archive-smoke"
     : > $out/ldd.log
     for lib in ${toneboosters-archive}/lib/vst/*.so \
       ${toneboosters-archive}/lib/vst3/*.vst3/Contents/x86_64-linux/*.so; do
-      ldd "$lib" >> $out/ldd.log
+      ${lib.getExe' glibc.bin "ldd"} "$lib" >> $out/ldd.log
     done
     if grep -q "not found" $out/ldd.log; then
       grep "not found" $out/ldd.log >&2
