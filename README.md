@@ -43,6 +43,31 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
 | `muscriptor` | custom | 0.4.0 | Music transcription to MIDI and sheet music using a transformer language model | MIT |
 <!-- packages:end -->
 
+## Binary cache
+
+The packages built by CI are pushed to the public [Cachix](https://cachix.org) cache `lunitrixx`
+(<https://lunitrixx.cachix.org>). It holds only free packages: a package with an unfree licence, a package without a
+licence, and any package that depends on an unfree derivation is never pushed.
+
+Use it as a substituter:
+
+```nix
+{
+  nix.settings = {
+    substituters = [ "https://lunitrixx.cachix.org" ];
+    trusted-public-keys = [ "lunitrixx.cachix.org-1:8Sm7bQDWU+CDDIjh8XVb6A3/52pO28T9y+cNYMMm+n4=" ];
+  };
+}
+```
+
+Or for a single command, without changing the configuration:
+
+```sh
+nix build --option extra-substituters https://lunitrixx.cachix.org \
+  --option extra-trusted-public-keys lunitrixx.cachix.org-1:8Sm7bQDWU+CDDIjh8XVb6A3/52pO28T9y+cNYMMm+n4= \
+  github:lunitrixx/nur-packages#muscriptor
+```
+
 ## Development
 
 - `nix flake check` builds every package and runs its checks.

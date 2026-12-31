@@ -46,6 +46,8 @@
                 python3 -m unittest discover -s list -p 'test_*.py'
                 touch $out
               '';
+          # The public Cachix cache receives only what ci.nix selects.
+          ci-free-only = import ./tests/free.nix { inherit pkgs; };
         }
       );
 
