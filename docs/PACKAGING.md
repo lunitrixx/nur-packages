@@ -1,0 +1,65 @@
+# Packaging rules
+
+Every package in `pkgs/` follows these rules. Each rule names the nixpkgs manual section it follows, in the locked
+nixpkgs (`nixos-unstable`, rev `0a961f2`, 2026-12-31). Where a fact comes from nixpkgs source and not the manual, the
+rule says so.
+
+## Derivations
+
+- Use `stdenv.mkDerivation (finalAttrs: { ... })`, or `buildPythonApplication (finalAttrs: { ... })` for Python
+  applications. Refer to the package's own attributes as `finalAttrs.version` and so on. Do not use `rec`: `rec` is
+  not aware of `overrideAttrs`. Manual: `doc/stdenv/attributes.md`, "Fixed-point arguments of `mkDerivation`";
+  `doc/languages-frameworks/python.section.md`, `buildPythonApplication`.
+- Reference the package from its own attributes with `finalAttrs.finalPackage`, for example in `passthru.tests`.
+  Manual: the same section of `attributes.md`.
+- `strictDeps = true` for `stdenv.mkDerivation` and `runCommand` derivations. Python applications do not set it:
+  `pkgs/development/interpreters/python/mk-python-derivation.nix` (nixpkgs source, line 158) already defaults it to
+  `true`, and an explicit value prints a "redundant" warning.
+- Build tools go in `nativeBuildInputs`; programs and libraries the result runs or links against go in `buildInputs`.
+  A test that runs a program lists it in its `nativeBuildInputs`. Manual: `doc/stdenv/dependency-variables.md`.
+
+## Scope of `with`
+
+- `with <set>; [ ... ]` only when the list is the whole right-hand side, as in `build-system = with python3Packages;
+  [ hatchling ];`.
+- When a list is concatenated, put the `with` in parentheses: `(with python.pkgs; [ ... ]) ++ [ ... ]`. A `with` in front of
+  `++` puts the other operand in scope as well.
+- No `with pkgs;` or `with lib;` at file level. The nixpkgs manual states no rule on `with`; this scope rule is the
+  repository's own, based on the Nix language rule that `with` scopes over the whole expression to its right.
+
+## Source, version and hashes
+
+- Version, source and hashes come only from `version.json`, read with `lib.importJSON ./version.json`. Nothing is
+  repeated in Nix. Source: `lib.importJSON` is exported by `lib/default.nix` of the nixpkgs source; the manual has no reference page for it.
+- Fetch every source with a fixed-output fetcher (`fetchFromGitHub`, `fetchurl`, `fetchPnpmDeps`, `fetchPypi`) and a
+  hash. Do not use `builtins.fetchTarball`, `builtins.fetchGit` or `builtins.fetchurl`: they run at evaluation time.
+  No import from derivation: the NUR evaluation runs in restricted mode. Manual:
+  `doc/build-helpers/fetchers.chapter.md` (fetchers are fixed-output derivations); `doc/languages-frameworks/javascript.section.md`
+  (`fetchPnpmDeps`, `pnpmConfigHook`, `pnpmBuildHook`).
+
+## Meta
+
+- Set `description`, `homepage`, `license` and `mainProgram` where the package has a program; `changelog` where upstream
+  publishes one; `platforms` for the systems the package is built and tested on. `maintainers = [ ];` stays explicit
+  and empty. Manual: `doc/stdenv/meta.chapter.md` (`mainProgram`, `platforms`, `changelog`, `maintainers`).
+- `sourceProvenance` only when a shipped file is not built from source. Binaries are listed with the matching source
+  type from `lib.sourceTypes`: `binaryNativeCode` for native machine code, `binaryBytecode` for bytecode such as a Java
+  `.jar` file (the manual gives `.jar` as the example). Manual: `doc/stdenv/meta.chapter.md`, "Source provenance".
+  Source: `lib/source-types.nix` of the nixpkgs source.
+
+## Tests
+
+- Tests go in `passthru.tests`, a set of derivations that build when the test passes. Manual:
+  `doc/stdenv/passthru.chapter.md`, `passthru.tests`.
+- Upstream tests that run during the build stay in the build's check phase (`nativeCheckInputs`, `pytestCheckHook`).
+
+## Paths to programs
+
+- Use `lib.getExe pkg` for a package with `meta.mainProgram`, and `lib.getExe' pkg "name"` for any other binary.
+  Do not write `${pkg}/bin/name`. Manual: `doc/build-helpers/trivial-build-helpers.chapter.md` (`lib.getExe'`);
+  `lib/meta.nix` of the nixpkgs source (`getExe`, `getExe'`).
+
+## Comments
+
+- A comment explains a decision: why a value is what it is, or what the upstream build does that the packaging copies.
+  It does not describe the next line.

@@ -40,15 +40,17 @@ class ManifestDigest(unittest.TestCase):
 
 class ExtensionHash(unittest.TestCase):
     def test_returns_sri_when_asset_matches_manifest(self):
-        with mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())), mock.patch.object(
-            index, "prefetch_hash", return_value=sri(EXTENSION_HEX)
+        with (
+            mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())),
+            mock.patch.object(index, "prefetch_hash", return_value=sri(EXTENSION_HEX)),
         ):
             self.assertEqual(index.extension_hash("o", "r", "v1", "BitwigAgent.bwextension"), sri(EXTENSION_HEX))
 
     def test_mismatch_with_manifest_is_rejected(self):
         other = "0" * 64
-        with mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())), mock.patch.object(
-            index, "prefetch_hash", return_value=sri(other)
+        with (
+            mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())),
+            mock.patch.object(index, "prefetch_hash", return_value=sri(other)),
         ):
             with self.assertRaises(RuntimeError):
                 index.extension_hash("o", "r", "v1", "BitwigAgent.bwextension")
@@ -99,11 +101,12 @@ class UpdateWithExtension(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def test_source_and_extension_hashes_move_with_the_version(self):
-        with mock.patch.object(index, "latest_tag", return_value="v1.1.0") as latest, mock.patch.object(
-            index, "prefetch_hash", return_value="sha256-src="
-        ) as prefetch, mock.patch.object(index, "extension_hash", return_value="sha256-ext=") as extension, mock.patch.object(
-            index, "pnpm_deps_hash"
-        ) as pnpm:
+        with (
+            mock.patch.object(index, "latest_tag", return_value="v1.1.0") as latest,
+            mock.patch.object(index, "prefetch_hash", return_value="sha256-src=") as prefetch,
+            mock.patch.object(index, "extension_hash", return_value="sha256-ext=") as extension,
+            mock.patch.object(index, "pnpm_deps_hash") as pnpm,
+        ):
             index.update("demo", check_only=False)
         latest.assert_called_once_with("o", "r", True)
         prefetch.assert_called_once_with("https://github.com/o/r/archive/refs/tags/v1.1.0.tar.gz")
