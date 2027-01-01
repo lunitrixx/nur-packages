@@ -55,24 +55,26 @@
       overlays.default = import ./overlays;
 
       # Every package's passthru.tests becomes a check named <package>-<test>.
+      # Packages whose archive is fetched by hand cannot build on a checker.
       checks = forAllSystems (
         system:
         let
           pkgs = pkgsFor system;
+          automatic = lib.filterAttrs (
+            _: pkg: !(pkg.passthru.requiresManualDownload or false)
+          ) self.packages.${system};
         in
         lib.listToAttrs (
           lib.concatLists (
             lib.mapAttrsToList (
               name: pkg:
               lib.mapAttrsToList (test: drv: lib.nameValuePair "${name}-${test}" drv) (pkg.tests or { })
-            ) self.packages.${system}
+            ) automatic
           )
         )
         # A package without tests is built as a check of its own, so the flake
         # check builds it even when ci.nix leaves it out of the cache.
-        // lib.mapAttrs (_: pkg: pkg) (
-          lib.filterAttrs (_: pkg: (pkg.tests or { }) == { }) self.packages.${system}
-        )
+        // lib.mapAttrs (_: pkg: pkg) (lib.filterAttrs (_: pkg: (pkg.tests or { }) == { }) automatic)
         // {
           formatting = (treefmtFor system).check ./.;
 

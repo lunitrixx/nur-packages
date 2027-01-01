@@ -62,7 +62,7 @@ def render(packages: dict) -> str:
                 for value in (
                     f"`{name}`",
                     info["type"],
-                    info["version"],
+                    info["version"] + (" (manual)" if info.get("manual") else ""),
                     info["description"],
                     info["license"],
                 )

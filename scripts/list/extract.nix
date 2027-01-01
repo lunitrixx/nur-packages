@@ -8,6 +8,7 @@ pkgs:
 builtins.mapAttrs (_: pkg: {
   type = pkg.passthru.packageType or "";
   version = pkg.version or "";
+  manual = pkg.passthru.requiresManualDownload or false;
   description = pkg.meta.description or "";
   license =
     let
