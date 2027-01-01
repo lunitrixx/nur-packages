@@ -1,7 +1,7 @@
 # Scheduled package updates: build first, merge only when green
 
 Agent profile: claude-haiku
-Status: queued
+Status: running
 
 ## 1. Goal and non-goals
 
