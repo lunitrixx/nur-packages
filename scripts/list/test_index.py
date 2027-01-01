@@ -27,27 +27,38 @@ class ManualMarker(unittest.TestCase):
         }
         self.assertEqual(index.render(packages).splitlines()[2], "| `demo` | custom | 1.0 (manual) | d | MIT |")
 
-    def test_is_manual_reads_the_source_type_of_version_json(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            pkgs = Path(tmp) / "pkgs"
-            for name, source_type in (("manual-pkg", "manual"), ("auto-pkg", "github-release")):
-                (pkgs / name).mkdir(parents=True)
-                (pkgs / name / "version.json").write_text(json.dumps({"version": "1", "source": {"type": source_type}}))
-            with mock.patch.object(index, "PKGS", pkgs):
-                self.assertTrue(index.is_manual("manual-pkg"))
-                self.assertFalse(index.is_manual("auto-pkg"))
-
-    def test_package_without_version_json_is_not_manual(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(index, "PKGS", Path(tmp)):
-                self.assertFalse(index.is_manual("no-such-pkg"))
-
 
 class ReplaceBlock(unittest.TestCase):
     def test_replaces_only_between_markers(self):
         text = f"before\n{index.START}\nold\n{index.END}\nafter\n"
         result = index.replace_block(text, "new")
         self.assertEqual(result, f"before\n{index.START}\nnew\n{index.END}\nafter\n")
+
+
+class Check(unittest.TestCase):
+    PACKAGES = {"demo": {"type": "custom", "version": "1.0", "description": "d", "license": "MIT"}}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.packages_json = Path(self.tmp.name) / "packages.json"
+        self.packages_json.write_text(json.dumps(self.PACKAGES))
+        self.table = index.render(self.PACKAGES)
+
+    def run_check(self, readme_text):
+        readme = Path(self.tmp.name) / "README.md"
+        readme.write_text(readme_text)
+        with mock.patch.object(index, "README", readme):
+            return index.main(["--check", "--packages-json", str(self.packages_json)])
+
+    def test_current_table_passes(self):
+        text = f"before\n{index.START}\n{self.table}\n{index.END}\nafter\n"
+        self.assertEqual(self.run_check(text), 0)
+
+    def test_stale_table_fails_and_writes_nothing(self):
+        stale = f"before\n{index.START}\nold\n{index.END}\nafter\n"
+        self.assertEqual(self.run_check(stale), 1)
+        self.assertEqual(index.is_current(stale, self.table), False)
 
 
 if __name__ == "__main__":

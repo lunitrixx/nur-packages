@@ -12,13 +12,37 @@
         "aarch64-linux"
       ];
       forAllSystems = lib.genAttrs systems;
-      # serum2 is the only unfree package here. Naming it keeps every other package
-      # under the nixpkgs default; the consumer still has to allow it in its own config.
       pkgsFor =
         system:
         import nixpkgs {
           inherit system;
-          config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [ "serum2" ];
+          config = import ./nixpkgs-config.nix;
+        };
+      # One treefmt for `nix fmt` and the formatting check, so both always agree.
+      treefmtFor =
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
+        pkgs.treefmt.withConfig {
+          name = "treefmt";
+          runtimeInputs = [
+            pkgs.nixfmt
+            pkgs.ruff
+          ];
+          settings = {
+            on-unmatched = "info";
+            global.excludes = [ "docs/vendor-blueprints/**" ];
+            formatter.nixfmt = {
+              command = "nixfmt";
+              includes = [ "*.nix" ];
+            };
+            formatter.ruff = {
+              command = "ruff";
+              options = [ "format" ];
+              includes = [ "*.py" ];
+            };
+          };
         };
     in
     {
@@ -48,7 +72,25 @@
             ) automatic
           )
         )
+        # A package without tests is built as a check of its own, so the flake
+        # check builds it even when ci.nix leaves it out of the cache.
+        // lib.mapAttrs (_: pkg: pkg) (lib.filterAttrs (_: pkg: (pkg.tests or { }) == { }) automatic)
         // {
+          formatting = (treefmtFor system).check ./.;
+
+          # The table is rendered from the same metadata expression that index.py
+          # evaluates; the packages are not built, only their attributes read.
+          readme-current =
+            let
+              packagesJson = pkgs.writeText "packages.json" (
+                builtins.toJSON (import ./scripts/list/extract.nix self.packages.${system})
+              );
+            in
+            pkgs.runCommand "readme-current" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+              python3 ${./.}/scripts/list/index.py --check --packages-json ${packagesJson}
+              touch $out
+            '';
+
           scripts-unit-tests =
             pkgs.runCommand "scripts-unit-tests" { nativeBuildInputs = [ pkgs.python3 ]; }
               ''
@@ -57,9 +99,38 @@
                 python3 -m unittest discover -s list -p 'test_*.py'
                 touch $out
               '';
+          # The public Cachix cache receives only what ci.nix selects.
+          ci-free-only = import ./tests/free.nix { inherit pkgs; };
         }
       );
 
-      formatter = forAllSystems (system: (pkgsFor system).nixfmt);
+      formatter = forAllSystems treefmtFor;
+
+      devShells = forAllSystems (
+        system:
+        let
+          pkgs = pkgsFor system;
+        in
+        {
+          default = pkgs.mkShell {
+            packages = [
+              pkgs.python3
+              pkgs.nix
+              pkgs.git
+              (treefmtFor system)
+              pkgs.ruff
+              pkgs.nixfmt
+            ];
+            # The hook is versioned in .githooks; this points git at it only inside this
+            # repository, and setting it again is a no-op.
+            shellHook = ''
+              top=$(git rev-parse --show-toplevel 2>/dev/null || true)
+              if [ -n "$top" ] && [ -x "$top/.githooks/pre-commit" ]; then
+                git -C "$top" config core.hooksPath .githooks
+              fi
+            '';
+          };
+        }
+      );
     };
 }

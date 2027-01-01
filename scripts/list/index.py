@@ -5,35 +5,21 @@ The table is generated from the flake's `packages` output, so the README cannot
 drift from what the flake exposes.
 """
 
+import argparse
 import json
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PKGS = ROOT / "pkgs"
 README = ROOT / "README.md"
+EXTRACT = ROOT / "scripts" / "list" / "extract.nix"
 START = "<!-- packages:start -->"
 END = "<!-- packages:end -->"
 
-# Evaluated per package; no package is built. meta.license is one licence or a
-# list of them: a list is shown with " AND ", because every listed licence applies.
-EXTRACT = """
-pkgs: builtins.mapAttrs (name: pkg: {
-  type = pkg.passthru.packageType or "";
-  version = pkg.version or "";
-  description = pkg.meta.description or "";
-  license =
-    let
-      licenses = pkg.meta.license or [ ];
-      list = if builtins.isList licenses then licenses else [ licenses ];
-    in
-    builtins.concatStringsSep " AND " (map (l: l.spdxId or l.shortName or "") list);
-}) pkgs
-"""
-
 
 def evaluate_packages() -> dict:
+    extract = "(" + EXTRACT.read_text() + ")"
     system = subprocess.run(
         ["nix", "eval", "--raw", "--impure", "--expr", "builtins.currentSystem"],
         check=True,
@@ -48,7 +34,7 @@ def evaluate_packages() -> dict:
             "--json",
             f".#packages.{system}",
             "--apply",
-            EXTRACT,
+            extract,
         ],
         check=True,
         capture_output=True,
@@ -56,14 +42,6 @@ def evaluate_packages() -> dict:
         cwd=ROOT,
     )
     return json.loads(result.stdout)
-
-
-def is_manual(name: str) -> bool:
-    """A package whose version.json has a manual source is updated by hand."""
-    path = PKGS / name / "version.json"
-    if not path.exists():
-        return False
-    return json.loads(path.read_text())["source"]["type"] == "manual"
 
 
 def cell(text: str) -> str:
@@ -102,15 +80,41 @@ def replace_block(text: str, body: str) -> str:
     return text[:start] + "\n" + body + "\n" + text[end:]
 
 
-def main() -> int:
-    packages = evaluate_packages()
-    for name, info in packages.items():
-        info["manual"] = is_manual(name)
+def is_current(text: str, table: str) -> bool:
+    return replace_block(text, table) == text
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true", help="report a stale table with exit 1, write nothing")
+    parser.add_argument(
+        "--packages-json",
+        type=Path,
+        help="read the package metadata from this JSON file instead of nix eval",
+    )
+    args = parser.parse_args(argv)
+
+    if args.packages_json is not None:
+        packages = json.loads(args.packages_json.read_text())
+    else:
+        packages = evaluate_packages()
     table = render(packages)
-    README.write_text(replace_block(README.read_text(), table))
+    text = README.read_text()
+
+    if args.check:
+        if is_current(text, table):
+            print("README.md package table is current")
+            return 0
+        print(
+            "README.md package table is stale: run python3 scripts/list/index.py and commit the result",
+            file=sys.stderr,
+        )
+        return 1
+
+    README.write_text(replace_block(text, table))
     print(f"wrote {len(table.splitlines()) - 2} packages to README.md")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
