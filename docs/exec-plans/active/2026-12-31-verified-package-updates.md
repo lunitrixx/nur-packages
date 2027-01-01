@@ -9,7 +9,7 @@ Owner, 2026-12-31, on the proposal "the job builds every changed package with it
 all is green it opens the pull request and squash-merges it itself; if something is red, no pull request, the broken
 package stays on its old version and the run shows which one": "Ja bitte beides".
 
-Goal: the scheduled `update` job of `.github/workflows/build.yml` never puts an unbuilt or broken package version on
+Goal: the scheduled `update` job of `.github/workflows/update.yml` never puts an unbuilt or broken package version on
 `main`, and never leaves an unchecked pull request open. A green update ends as one squash commit
 "chore: update packages (#N)" on main; a red package is reverted to its old version in the job and named in the run
 summary; the rest still goes through.
@@ -25,6 +25,25 @@ Non-goals: Renovate (branch `feat/renovate`); new packages; changing `scripts/up
 - The ruleset `protect-main` requires a pull request and squash merges; the orchestrator adds `check` as a required
   status check after the CI fix (PR #5) is merged. A pull request from this job then has no `check` run unless the job
   provides one.
+
+## 2a. Changes since this plan was written (orchestrator, 2027-01-01; they win over the text above and below)
+
+- The owner gave the go on 2027-01-01 and asked that the workflow is tested with `act` first. Nothing is pushed before
+  the local run is green.
+- The workflows are split: `check.yml` (job `check`: pull requests, daily, by hand) and `update.yml` (job `update`, daily
+  06:47 UTC, by hand; no `needs: check` any more). The ruleset requires `check` and an up-to-date branch.
+- Packages on `main`: audiogridder, bitwig-agent, bitwig-studio6, muscriptor, serum2, toneboosters-archive. `serum2` has
+  a `manual` source and the updater skips it. Unfree packages are built here but never pushed: the Cachix push uses only
+  `ci.nix` (`lib/free.nix`). `check.yml` shows how the cache is read and how the free set is pushed.
+- Merging with `GITHUB_TOKEN` starts no run on `main` either. Say in the plan whether the packages of a merged update
+  reach Cachix with the next daily `check` run, or push them in the job the same way as `check.yml`.
+- Local test with `act`, cheap on this machine: use a small package (`bitwig-agent` or `toneboosters-archive`). Never
+  build AudioGridder, MuScriptor or torch here; read the dry run first. Push, pull request, status and merge are
+  replaced by stubs in the local run: a fake `gh` and a local bare repository as remote. No real token, no real pull
+  request. Cases: no update; one good update; one broken hash (reverted and named, run red); one good and one broken
+  together. Stop the containers of act afterwards.
+- A version that only changes `version.json` by a worse or older match must not land: the updater never moves a package
+  to a lower version. Add a unit test if none exists.
 
 ## 3. Research
 
@@ -50,7 +69,7 @@ Packages that CI cannot build (requireFile, size; see `ci.nix`) are never update
 
 ## 5. Files to touch
 
-- `.github/workflows/build.yml` (job `update`, its permissions)
+- `.github/workflows/update.yml` (job `update`, its permissions)
 - `scripts/updater/index.py`, `scripts/updater/test_index.py` (changed-package list, if needed)
 - `AGENTS.md` "Repository rules": one line on how updates land
 - This plan (progress log, then `docs/exec-plans/completed/`)
