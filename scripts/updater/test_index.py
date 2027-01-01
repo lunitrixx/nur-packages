@@ -3,6 +3,7 @@
 import base64
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -378,6 +379,96 @@ class Update(unittest.TestCase):
         with mock.patch.object(index, "latest_tag", return_value="v1.1.0"):
             self.assertFalse(index.update("demo", check_only=True))
         self.assertEqual(index.load("demo"), self.data)
+
+
+class VersionOrder(unittest.TestCase):
+    def test_numbers_compare_as_numbers(self):
+        self.assertTrue(index.is_newer("2.10.1", "2.1.8"))
+        self.assertFalse(index.is_newer("2.1.8", "2.10.1"))
+
+    def test_more_numbers_are_newer_than_fewer(self):
+        self.assertTrue(index.is_newer("0.10.3", "0.10"))
+
+    def test_same_numbers_are_not_newer(self):
+        self.assertFalse(index.is_newer("1.0.0", "1.0.0"))
+
+    def test_suffixed_version_is_older_than_the_bare_one(self):
+        self.assertFalse(index.is_newer("1.0.0-rc1", "1.0.0"))
+        self.assertTrue(index.is_newer("1.0.0", "1.0.0-rc1"))
+
+    def test_version_without_leading_number_is_rejected(self):
+        with self.assertRaises(ValueError):
+            index.version_key("release")
+
+
+class Downgrade(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        pkg = Path(self.tmp.name) / "pkgs" / "demo"
+        pkg.mkdir(parents=True)
+        self.data = {
+            "version": "1.1.0",
+            "source": {
+                "type": "github-release",
+                "owner": "o",
+                "repo": "r",
+                "tagPrefix": "v",
+                "hash": "sha256-old=",
+            },
+        }
+        (pkg / "version.json").write_text(json.dumps(self.data))
+        patcher = mock.patch.object(index, "PKGS", Path(self.tmp.name) / "pkgs")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_older_release_is_kept_and_nothing_is_fetched(self):
+        with (
+            mock.patch.object(index, "latest_tag", return_value="v1.0.0"),
+            mock.patch.object(index, "prefetch_hash") as prefetch,
+        ):
+            self.assertTrue(index.update("demo", check_only=False))
+            self.assertTrue(index.update("demo", check_only=True))
+        prefetch.assert_not_called()
+        self.assertEqual(index.load("demo"), self.data)
+
+    def test_older_release_is_not_reported_as_outdated_in_check_mode(self):
+        with mock.patch.object(index, "latest_tag", return_value="v1.0.0"):
+            self.assertTrue(index.update("demo", check_only=True))
+
+
+class ContinuesAfterFailure(unittest.TestCase):
+    def test_other_packages_are_still_updated_and_the_run_reports_the_failure(self):
+        seen = []
+
+        def fake_update(name, check_only):
+            seen.append(name)
+            if name == "broken":
+                raise RuntimeError("no hash")
+            return True
+
+        with (
+            mock.patch.object(index, "packages_with_versions", return_value=["broken", "good"]),
+            mock.patch.object(index, "update", side_effect=fake_update),
+            mock.patch.object(index, "append_summary") as summary,
+            mock.patch("sys.stderr"),
+        ):
+            status = index.main([])
+        self.assertEqual(seen, ["broken", "good"])
+        self.assertEqual(status, 2)
+        summary.assert_called_once()
+        self.assertIn("`broken`", summary.call_args.args[0][1])
+
+
+class Summary(unittest.TestCase):
+    def test_writes_to_the_job_summary_file_when_set(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": tmp + "/s.md"}):
+            index.append_summary(["### Packages", "- `a`"])
+            self.assertEqual(Path(tmp, "s.md").read_text(), "### Packages\n- `a`\n")
+
+    def test_does_nothing_outside_a_workflow(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            index.append_summary(["x"])
 
 
 if __name__ == "__main__":
