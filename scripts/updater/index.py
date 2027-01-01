@@ -50,6 +50,31 @@ def tag_to_version(tag: str, prefix: str) -> str:
     return tag[len(prefix) :]
 
 
+def version_key(version: str) -> tuple[tuple[int, ...], bool]:
+    """Orders versions by their numbers; a suffix such as -rc1 sorts below the bare number.
+
+    A source that names an older release must not move a package backwards, so the
+    updater compares before it writes. Suffixes are only ranked, not compared.
+    """
+    match = re.match(r"\d+(?:\.\d+)*", version)
+    if match is None:
+        raise ValueError(f"version {version!r} does not start with numbers")
+    numbers = tuple(int(part) for part in match.group(0).split("."))
+    return numbers, match.end() == len(version)
+
+
+def is_newer(candidate: str, current: str) -> bool:
+    return version_key(candidate) > version_key(current)
+
+
+def append_summary(lines: list[str]) -> None:
+    """Adds lines to the job summary of GitHub Actions; nothing happens outside a workflow."""
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path and lines:
+        with open(path, "a", encoding="utf-8") as summary:
+            summary.write("\n".join(lines) + "\n")
+
+
 def latest_tag(owner: str, repo: str, include_prereleases: bool = False) -> str:
     # /releases/latest skips pre-releases. A source that publishes only those
     # takes the list instead, whose first non-draft entry is the newest release.
@@ -173,6 +198,11 @@ def update(name: str, check_only: bool) -> bool:
     if version == data["version"]:
         print(f"{name}: {version} is current")
         return True
+    # A release that was withdrawn or a page that lists an old archive must not move the
+    # package backwards: the version stays, and the run is not red for it.
+    if not is_newer(version, data["version"]):
+        print(f"{name}: source names {version}, not newer than {data['version']}; kept")
+        return True
     if check_only:
         print(f"{name}: {data['version']} -> {version} available")
         return False
@@ -213,12 +243,18 @@ def main(argv: list[str]) -> int:
 
     names = args.packages or packages_with_versions()
     outdated = False
+    failed = []
+    # One package failing must not hold back the others: the job builds what changed and
+    # keeps every package that builds, so an error here only marks this package.
     for name in names:
         try:
             outdated |= not update(name, args.check)
         except (OSError, subprocess.CalledProcessError, RuntimeError, ValueError) as error:
             print(f"{name}: failed: {error}", file=sys.stderr)
-            return 2
+            failed.append(name)
+    if failed:
+        append_summary(["### Updater", *(f"- `{name}`: the update failed, the version stays" for name in failed)])
+        return 2
     return 1 if args.check and outdated else 0
 
 

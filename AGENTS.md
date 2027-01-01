@@ -50,6 +50,8 @@ Map of this repository for AI coding agents. Keep this file short.
 - Pre-commit hook (`.githooks/`, set by `nix develop`) runs `nix fmt` and `scripts/list/index.py`; `nix flake check` has `readme-current` (`index.py --check`) and `formatting`.
 - Renovate (`renovate.json`) opens the pull requests for the pinned GitHub Actions and `flake.lock` and merges them once
   `check` is green. Package versions stay with `scripts/updater`.
+- The scheduled update (`update.yml`) merges a version only after `scripts/updater/verify.py` has built it with its tests
+  and `check.yml` has passed on the same commit. A package that fails stays on its old version and makes the run red.
 - Never name another repository as the model or inspiration of this one, in any file, plan, commit or pull request.
 
 ## Plans
