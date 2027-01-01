@@ -164,8 +164,7 @@ stdenv.mkDerivation (finalAttrs: {
     description = "Network audio server and VST3/CLAP/LV2 plugin client that offloads plugins to a remote machine";
     homepage = "https://github.com/MistaMin/audiogridder";
     changelog = "https://github.com/MistaMin/audiogridder/blob/${tag}/CHANGELOG.md";
-    # MIT for the sources (COPYING); AGPL-3.0 for the bundled JUCE (JUCE/LICENSE.md). The package is for
-    # private use, so no redistribution beyond the AGPL-3.0 option is claimed.
+    # MIT for the sources (COPYING); AGPL-3.0 for the bundled JUCE (JUCE/LICENSE.md), the option taken here.
     license = with lib.licenses; [
       mit
       agpl3Only
