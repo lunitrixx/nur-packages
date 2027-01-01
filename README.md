@@ -46,6 +46,7 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
 <!-- packages:start -->
 | Name | Type | Version | Description | Licence |
 | --- | --- | --- | --- | --- |
+| `audiogridder` | custom | 1.3.6 | Network audio server and VST3/CLAP/LV2 plugin client that offloads plugins to a remote machine | MIT AND AGPL-3.0-only |
 | `bitwig-agent` | custom | 0.10.3 | Independent community CLI and MCP bridge for Bitwig Studio, with its controller extension | MIT AND Apache-2.0 |
 | `bitwig-studio6` | modified | 6.1.10 | Digital audio workstation | unfree |
 | `muscriptor` | custom | 0.4.0 | Music transcription to MIDI and sheet music using a transformer language model | MIT |

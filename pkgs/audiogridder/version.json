@@ -1,0 +1,12 @@
+{
+  "version": "1.3.6",
+  "source": {
+    "type": "github-release",
+    "owner": "MistaMin",
+    "repo": "audiogridder",
+    "tagPrefix": "v",
+    "hash": "sha256-6r86fC97WF+0SS4orB5wJFJGxZWBL3FXcz1WrLvTU7s=",
+    "asset": "AudioGridder-{version}-source.tar.gz",
+    "checksums": "SHA256SUMS.txt"
+  }
+}
