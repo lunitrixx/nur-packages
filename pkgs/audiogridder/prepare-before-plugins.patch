@@ -1,0 +1,32 @@
+--- a/Server/Source/AudioWorker.cpp
++++ b/Server/Source/AudioWorker.cpp
+@@ -54,6 +54,8 @@
+         m_chain->setProcessingPrecision(AudioProcessor::doublePrecision);
+     }
+     m_chain->updateChannels(m_channelsIn, m_channelsOut, m_channelsSC);
++    // Prepare before any plugin is added: the command loop may add plugins before the audio thread has run.
++    m_chain->prepareToPlay(m_sampleRate, m_samplesPerBlock);
+ }
+ 
+ bool AudioWorker::waitForData() {
+@@ -75,7 +77,6 @@
+     auto bytesOut = Metrics::getStatistic<Meter>("NetBytesOut");
+ 
+     ProcessorChain::PlayHead playHead(&posInfo);
+-    m_chain->prepareToPlay(m_sampleRate, m_samplesPerBlock);
+     bool hasToSetPlayHead = true;
+ 
+     auto traceCtx = TimeTrace::createTraceContext();
+--- a/Server/Source/ProcessorChain.cpp
++++ b/Server/Source/ProcessorChain.cpp
+@@ -437,6 +437,10 @@
+     traceScope();
+     MidiBuffer midi;
+     int channels = jmax(getTotalNumInputChannels(), getTotalNumOutputChannels()) + m_extraChannels;
++    if (getBlockSize() <= 0) {
++        // Without a prepared block size the loop below would never advance.
++        return;
++    }
+     AudioBuffer<T> buf(channels, getBlockSize());
+     buf.clear();
+     int samplesProcessed = 0;

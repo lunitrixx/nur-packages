@@ -38,13 +38,13 @@ class ManifestDigest(unittest.TestCase):
             index.manifest_digest(MANIFEST + MANIFEST, "BitwigAgent.bwextension")
 
 
-class ExtensionHash(unittest.TestCase):
+class ReleaseAssetHash(unittest.TestCase):
     def test_returns_sri_when_asset_matches_manifest(self):
         with (
             mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())),
             mock.patch.object(index, "prefetch_hash", return_value=sri(EXTENSION_HEX)),
         ):
-            self.assertEqual(index.extension_hash("o", "r", "v1", "BitwigAgent.bwextension"), sri(EXTENSION_HEX))
+            self.assertEqual(index.release_asset_hash("o", "r", "v1", "BitwigAgent.bwextension"), sri(EXTENSION_HEX))
 
     def test_mismatch_with_manifest_is_rejected(self):
         other = "0" * 64
@@ -53,7 +53,28 @@ class ExtensionHash(unittest.TestCase):
             mock.patch.object(index, "prefetch_hash", return_value=sri(other)),
         ):
             with self.assertRaises(RuntimeError):
-                index.extension_hash("o", "r", "v1", "BitwigAgent.bwextension")
+                index.release_asset_hash("o", "r", "v1", "BitwigAgent.bwextension")
+
+    def test_checksum_manifest_is_named_by_the_caller(self):
+        with (
+            mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())) as urlopen,
+            mock.patch.object(index, "prefetch_hash", return_value=sri(EXTENSION_HEX)),
+        ):
+            index.release_asset_hash("o", "r", "v1", "BitwigAgent.bwextension", "SHA256SUMS.txt")
+        self.assertEqual(
+            urlopen.call_args.args[0],
+            "https://github.com/o/r/releases/download/v1/SHA256SUMS.txt",
+        )
+
+    def test_asset_is_fetched_unpacked_as_the_file_fetchurl_reads(self):
+        with (
+            mock.patch.object(index.urllib.request, "urlopen", return_value=io.BytesIO(MANIFEST.encode())),
+            mock.patch.object(index, "prefetch_hash", return_value=sri(EXTENSION_HEX)) as prefetch,
+        ):
+            index.release_asset_hash("o", "r", "v1", "BitwigAgent.bwextension")
+        prefetch.assert_called_once_with(
+            "https://github.com/o/r/releases/download/v1/BitwigAgent.bwextension", unpack=False
+        )
 
 
 class LatestTag(unittest.TestCase):
@@ -104,13 +125,13 @@ class UpdateWithExtension(unittest.TestCase):
         with (
             mock.patch.object(index, "latest_tag", return_value="v1.1.0") as latest,
             mock.patch.object(index, "prefetch_hash", return_value="sha256-src=") as prefetch,
-            mock.patch.object(index, "extension_hash", return_value="sha256-ext=") as extension,
+            mock.patch.object(index, "release_asset_hash", return_value="sha256-ext=") as extension,
             mock.patch.object(index, "pnpm_deps_hash") as pnpm,
         ):
             index.update("demo", check_only=False)
         latest.assert_called_once_with("o", "r", True)
         prefetch.assert_called_once_with("https://github.com/o/r/archive/refs/tags/v1.1.0.tar.gz")
-        extension.assert_called_once_with("o", "r", "v1.1.0", "BitwigAgent.bwextension")
+        extension.assert_called_once_with("o", "r", "v1.1.0", "BitwigAgent.bwextension", "SHA256SUMS")
         pnpm.assert_not_called()
         data = index.load("demo")
         self.assertEqual(data["version"], "1.1.0")
@@ -221,6 +242,55 @@ class UpdateFromPage(unittest.TestCase):
         ):
             self.assertFalse(index.update("demo", check_only=True))
         download.assert_not_called()
+        self.assertEqual(index.load("demo"), self.data)
+
+
+class UpdateWithReleaseAsset(unittest.TestCase):
+    """A source that is a release asset, not the tag archive: the archive lacks the vendored submodules."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        pkg = Path(self.tmp.name) / "pkgs" / "demo"
+        pkg.mkdir(parents=True)
+        self.data = {
+            "version": "1.0.0",
+            "source": {
+                "type": "github-release",
+                "owner": "o",
+                "repo": "r",
+                "tagPrefix": "v",
+                "hash": "sha256-old=",
+                "asset": "Demo-{version}-source.tar.gz",
+                "checksums": "Demo-SHA256SUMS.txt",
+            },
+        }
+        (pkg / "version.json").write_text(json.dumps(self.data))
+        patcher = mock.patch.object(index, "PKGS", Path(self.tmp.name) / "pkgs")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_hash_comes_from_the_verified_asset_and_the_template_is_kept(self):
+        with (
+            mock.patch.object(index, "latest_tag", return_value="v1.1.0"),
+            mock.patch.object(index, "prefetch_hash") as prefetch,
+            mock.patch.object(index, "release_asset_hash", return_value="sha256-asset=") as verified,
+        ):
+            index.update("demo", check_only=False)
+        prefetch.assert_not_called()
+        verified.assert_called_once_with("o", "r", "v1.1.0", "Demo-1.1.0-source.tar.gz", "Demo-SHA256SUMS.txt")
+        data = index.load("demo")
+        self.assertEqual(data["version"], "1.1.0")
+        self.assertEqual(data["source"]["hash"], "sha256-asset=")
+        self.assertEqual(data["source"]["asset"], "Demo-{version}-source.tar.gz")
+
+    def test_current_version_is_not_fetched(self):
+        with (
+            mock.patch.object(index, "latest_tag", return_value="v1.0.0"),
+            mock.patch.object(index, "release_asset_hash") as verified,
+        ):
+            self.assertTrue(index.update("demo", check_only=False))
+        verified.assert_not_called()
         self.assertEqual(index.load("demo"), self.data)
 
 
