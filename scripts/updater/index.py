@@ -26,6 +26,12 @@ PKGS = ROOT / "pkgs"
 # Replaces a hash that is not known yet. Nix reports the real one in the error.
 FAKE_HASH = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 GOT_HASH = re.compile(r"got:\s+(sha256-[A-Za-z0-9+/=]+)")
+# Nix attribute names: letters, digits, dashes and underscores, joined by dots. Empty means the package.
+ATTRIBUTE_PATH = re.compile(r"(?:[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)*)?")
+# GitHub returns at most 100 releases a page. A line is searched up to this many pages; the
+# unauthenticated API allows 60 requests an hour, so the bound also caps the cost of a run.
+RELEASES_PER_PAGE = 100
+MAX_RELEASE_PAGES = 5
 
 
 def version_file(name: str) -> Path:
@@ -75,23 +81,71 @@ def append_summary(lines: list[str]) -> None:
             summary.write("\n".join(lines) + "\n")
 
 
-def latest_tag(owner: str, repo: str, include_prereleases: bool = False) -> str:
-    # /releases/latest skips pre-releases. A source that publishes only those
-    # takes the list instead, whose first non-draft entry is the newest release.
-    url = f"https://api.github.com/repos/{owner}/{repo}/releases"
-    url += "?per_page=30" if include_prereleases else "/latest"
+def github_json(url: str):
     request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
     token = os.environ.get("GITHUB_TOKEN")
     if token:
         request.add_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(request, timeout=30) as response:
-        body = json.load(response)
+        return json.load(response)
+
+
+def latest_tag(owner: str, repo: str, include_prereleases: bool = False) -> str:
+    # /releases/latest skips pre-releases. A source that publishes only those
+    # takes the list instead, whose first non-draft entry is the newest release.
+    url = f"https://api.github.com/repos/{owner}/{repo}/releases"
+    url += "?per_page=30" if include_prereleases else "/latest"
+    body = github_json(url)
     if not include_prereleases:
         return body["tag_name"]
     for release in body:
         if not release["draft"]:
             return release["tag_name"]
     raise ValueError(f"{owner}/{repo} has no published release")
+
+
+def on_line(version: str, line: str) -> bool:
+    """Whether a version belongs to a line such as 1.30: its leading numbers start with the line's.
+
+    The comparison is by numbers, not text, so 1.3 does not take 1.30.x.
+    """
+    match = re.match(r"\d+(?:\.\d+)*", version)
+    if match is None:
+        return False
+    numbers = tuple(int(part) for part in match.group(0).split("."))
+    wanted = tuple(int(part) for part in line.split("."))
+    return numbers[: len(wanted)] == wanted
+
+
+def line_tag(owner: str, repo: str, prefix: str, line: str, include_prereleases: bool = False) -> str:
+    """The newest release tag of one version line, for example 1.30 for 1.30.x.
+
+    The release list is not ordered by version, so every page up to the bound is read and the
+    highest matching version wins. A list that runs out of pages without a match is an error.
+    """
+    if not re.fullmatch(r"\d+(?:\.\d+)*", line):
+        raise ValueError(f"line {line!r} must be numbers such as 1.30")
+    candidates = []
+    for page in range(1, MAX_RELEASE_PAGES + 1):
+        releases = github_json(
+            f"https://api.github.com/repos/{owner}/{repo}/releases?per_page={RELEASES_PER_PAGE}&page={page}"
+        )
+        for release in releases:
+            if release["draft"] or (release["prerelease"] and not include_prereleases):
+                continue
+            tag = release["tag_name"]
+            if not tag.startswith(prefix):
+                continue
+            version = tag[len(prefix) :]
+            if on_line(version, line):
+                candidates.append((version_key(version), tag))
+        if len(releases) < RELEASES_PER_PAGE:
+            break
+    if not candidates:
+        raise ValueError(
+            f"{owner}/{repo} has no release on line {line} in the newest {MAX_RELEASE_PAGES * RELEASES_PER_PAGE} releases"
+        )
+    return max(candidates)[1]
 
 
 def request(url: str, user_agent: str | None = None) -> urllib.request.Request:
@@ -162,9 +216,16 @@ def release_asset_hash(owner: str, repo: str, tag: str, asset: str, checksums: s
     return sri
 
 
-def pnpm_deps_hash(name: str) -> str:
-    """Build the package's web sub-derivation with a fake hash and read the real one."""
-    expression = f"(builtins.getFlake (toString ./.)).packages.${{builtins.currentSystem}}.{name}.web"
+def dependency_hash(name: str, path: str) -> str:
+    """Build the package's attribute at path with a fake hash and read the real one from the error.
+
+    An empty path is the package itself. The path is spliced into a Nix expression, so it must
+    be a plain attribute path.
+    """
+    if not ATTRIBUTE_PATH.fullmatch(path):
+        raise ValueError(f"dependency path {path!r} is not an attribute path")
+    attribute = f"{name}.{path}" if path else name
+    expression = f"(builtins.getFlake (toString ./.)).packages.${{builtins.currentSystem}}.{attribute}"
     result = subprocess.run(
         ["nix", "build", "--no-link", "--impure", "--expr", expression],
         cwd=ROOT,
@@ -172,11 +233,15 @@ def pnpm_deps_hash(name: str) -> str:
         text=True,
     )
     if result.returncode == 0:
-        raise RuntimeError("build succeeded with a fake pnpm hash; cannot read the real one")
+        raise RuntimeError(f"{attribute} built with a fake hash; cannot read the real one")
     match = GOT_HASH.search(result.stderr)
     if match is None:
         raise RuntimeError(f"no hash in nix output:\n{result.stderr}")
     return match.group(1)
+
+
+def pnpm_deps_hash(name: str) -> str:
+    return dependency_hash(name, "web")
 
 
 def update(name: str, check_only: bool) -> bool:
@@ -193,7 +258,16 @@ def update(name: str, check_only: bool) -> bool:
     if source["type"] == "page-regex":
         version = page_version(source["url"], source["regex"], source.get("userAgent"))
     else:
-        tag = latest_tag(source["owner"], source["repo"], source.get("includePrereleases", False))
+        if "line" in source:
+            tag = line_tag(
+                source["owner"],
+                source["repo"],
+                source["tagPrefix"],
+                source["line"],
+                source.get("includePrereleases", False),
+            )
+        else:
+            tag = latest_tag(source["owner"], source["repo"], source.get("includePrereleases", False))
         version = tag_to_version(tag, source["tagPrefix"])
     if version == data["version"]:
         print(f"{name}: {version} is current")
@@ -207,30 +281,57 @@ def update(name: str, check_only: bool) -> bool:
         print(f"{name}: {data['version']} -> {version} available")
         return False
 
-    if source["type"] == "page-regex":
-        url = source["urlTemplate"].replace("{version}", version)
-        source["hash"] = file_hash(url, source.get("userAgent"))
-    else:
-        tag = source["tagPrefix"] + version
-        # A source may name a release asset instead of the tag archive. The archive has no
-        # vendored submodules, so a project that needs them publishes its source as an asset.
-        # The checksum manifest names the release file that lists the SHA-256 of every asset.
-        checksums = source.get("checksums", "SHA256SUMS")
-        if "asset" in source:
-            asset = source["asset"].format(version=version)
-            source["hash"] = release_asset_hash(source["owner"], source["repo"], tag, asset, checksums)
+    # When any hash fails, version.json goes back to what it was: the package keeps its old
+    # version and never holds a fake or half-updated hash.
+    original = version_file(name).read_text()
+    try:
+        if source["type"] == "page-regex":
+            url = source["urlTemplate"].replace("{version}", version)
+            source["hash"] = file_hash(url, source.get("userAgent"))
         else:
-            source["hash"] = prefetch_hash(archive_url(source["owner"], source["repo"], tag))
-        if "extension" in data:
-            extension = data["extension"]
-            extension["hash"] = release_asset_hash(source["owner"], source["repo"], tag, extension["asset"], checksums)
-    data["version"] = version
-    # The pnpm hash comes from a build, and that build reads the new version from disk.
-    if "pnpmDepsHash" in data:
-        data["pnpmDepsHash"] = FAKE_HASH
+            tag = source["tagPrefix"] + version
+            # A source may name a release asset instead of the tag archive. The archive has no
+            # vendored submodules, so a project that needs them publishes its source as an asset.
+            # The checksum manifest names the release file that lists the SHA-256 of every asset.
+            checksums = source.get("checksums", "SHA256SUMS")
+            if "platforms" in source:
+                # Every hash is read before any is written, so a failed download leaves the file as it was.
+                if "asset" in source:
+                    raise ValueError(f"{name}: source names both asset and platforms")
+                hashes = {
+                    system: release_asset_hash(
+                        source["owner"], source["repo"], tag, platform["asset"].format(version=version), checksums
+                    )
+                    for system, platform in source["platforms"].items()
+                }
+                for system, sri in hashes.items():
+                    source["platforms"][system]["hash"] = sri
+            elif "asset" in source:
+                asset = source["asset"].format(version=version)
+                source["hash"] = release_asset_hash(source["owner"], source["repo"], tag, asset, checksums)
+            else:
+                source["hash"] = prefetch_hash(archive_url(source["owner"], source["repo"], tag))
+            if "extension" in data:
+                extension = data["extension"]
+                extension["hash"] = release_asset_hash(
+                    source["owner"], source["repo"], tag, extension["asset"], checksums
+                )
+        data["version"] = version
+        # The hashes below come from builds, and those builds read the new version from disk.
+        if "pnpmDepsHash" in data:
+            data["pnpmDepsHash"] = FAKE_HASH
+            save(name, data)
+            data["pnpmDepsHash"] = pnpm_deps_hash(name)
+        # Each path is built in turn with its fake hash on disk. One build may need an earlier
+        # hash to be real already, so the paths are not built in parallel.
+        for path in list(data.get("dependencyHashes", {})):
+            data["dependencyHashes"][path] = FAKE_HASH
+            save(name, data)
+            data["dependencyHashes"][path] = dependency_hash(name, path)
         save(name, data)
-        data["pnpmDepsHash"] = pnpm_deps_hash(name)
-    save(name, data)
+    except Exception:
+        version_file(name).write_text(original)
+        raise
     print(f"{name}: updated to {version}")
     return False
 
