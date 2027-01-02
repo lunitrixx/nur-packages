@@ -5,9 +5,10 @@ Without arguments every pkgs/*/version.json is updated. Packages with a manual
 source are skipped: their archive has to be downloaded by hand. With --check nothing is
 written; the exit status is 1 when a newer release exists, 0 when all are current.
 
-A source is either a GitHub release ("github-release") or a web page that names
-the versions in a regular expression ("page-regex"). The second one is for
-vendors that publish no release, such as a changelog page with download links.
+A source is a GitHub release ("github-release"), a web page that names the versions in a
+regular expression ("page-regex") or an npm package ("npm"). The page is for vendors that
+publish no release, such as a changelog page with download links. A package may also keep
+further versions in "components", each with its own source, updated on its own.
 """
 
 import argparse
@@ -18,6 +19,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -32,6 +34,8 @@ ATTRIBUTE_PATH = re.compile(r"(?:[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9
 # unauthenticated API allows 60 requests an hour, so the bound also caps the cost of a run.
 RELEASES_PER_PAGE = 100
 MAX_RELEASE_PAGES = 5
+# The checksum file a vendor publishes next to an archive, and the algorithm it names.
+CHECKSUM_SUFFIXES = {".sha256": "sha256", ".sha512": "sha512"}
 
 
 def version_file(name: str) -> Path:
@@ -164,13 +168,37 @@ def page_version(url: str, pattern: str, user_agent: str | None = None) -> str:
     return max(versions, key=lambda version: tuple(int(part) for part in version.split(".")))
 
 
-def file_hash(url: str, user_agent: str | None = None) -> str:
+def file_hash(url: str, user_agent: str | None = None, algorithm: str = "sha256") -> str:
     """The SRI hash of a downloaded file as fetchurl reads it: the bytes, not an unpacked tree."""
-    digest = hashlib.sha256()
+    if algorithm not in CHECKSUM_SUFFIXES.values():
+        raise ValueError(f"hash algorithm {algorithm!r} is not one of {sorted(CHECKSUM_SUFFIXES.values())}")
+    digest = hashlib.new(algorithm)
     with urllib.request.urlopen(request(url, user_agent), timeout=30) as response:
         for chunk in iter(lambda: response.read(1 << 20), b""):
             digest.update(chunk)
-    return "sha256-" + base64.b64encode(digest.digest()).decode()
+    return f"{algorithm}-" + base64.b64encode(digest.digest()).decode()
+
+
+def sri_hex(sri: str) -> str:
+    return base64.b64decode(sri.split("-", 1)[1]).hex()
+
+
+def checksum_file_hash(url: str, suffix: str, user_agent: str | None = None) -> str:
+    """The SRI hash of a download, which must match the checksum file published next to it.
+
+    The suffix names the algorithm. The checksum file is read before the archive, so a suffix
+    that names no algorithm fails without a download.
+    """
+    algorithm = CHECKSUM_SUFFIXES.get(suffix)
+    if algorithm is None:
+        raise ValueError(f"checksumSuffix {suffix!r} is not one of {sorted(CHECKSUM_SUFFIXES)}")
+    with urllib.request.urlopen(request(url + suffix, user_agent), timeout=30) as response:
+        manifest = response.read().decode("utf-8")
+    expected = manifest_digest(manifest, urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1])
+    sri = file_hash(url, user_agent, algorithm)
+    if sri_hex(sri) != expected:
+        raise RuntimeError(f"{url} does not match its {suffix} file")
+    return sri
 
 
 def archive_url(owner: str, repo: str, tag: str) -> str:
@@ -216,6 +244,111 @@ def release_asset_hash(owner: str, repo: str, tag: str, asset: str, checksums: s
     return sri
 
 
+def release_digests(owner: str, repo: str, tag: str) -> dict[str, str]:
+    """The sha256 hex digest GitHub records for each asset of a release.
+
+    GitHub computes it when an asset is uploaded. The vendor publishes no statement of its own
+    for such an asset, so the updater checks each download against this value and nothing else.
+    """
+    release = github_json(
+        f"https://api.github.com/repos/{owner}/{repo}/releases/tags/{urllib.parse.quote(tag, safe='')}"
+    )
+    digests = {}
+    for asset in release.get("assets", []):
+        digest = asset.get("digest")
+        if digest is None:
+            continue
+        algorithm, _, value = digest.partition(":")
+        if algorithm != "sha256":
+            raise ValueError(f"{asset['name']} of {tag} has a {algorithm} digest, not sha256")
+        digests[asset["name"]] = value
+    return digests
+
+
+def release_digest_hash(owner: str, repo: str, tag: str, asset: str) -> str:
+    digests = release_digests(owner, repo, tag)
+    if asset not in digests:
+        raise ValueError(f"{asset} of {tag} has no digest in the release API")
+    sri = prefetch_hash(release_asset_url(owner, repo, tag, asset), unpack=False)
+    if sri_hex(sri) != digests[asset]:
+        raise RuntimeError(f"{asset} of {tag} does not match its GitHub digest")
+    return sri
+
+
+def release_hash(source: dict, owner: str, repo: str, tag: str, asset: str, version: str) -> str:
+    """The SRI hash of one release asset, checked the way its source names it.
+
+    hashFrom and checksums exclude each other: a manifest that lists the asset is the vendor's own
+    statement, and the API digest is the one GitHub computed, so a source names one of them.
+    """
+    mode = source.get("hashFrom")
+    if mode not in (None, "api-digest"):
+        raise ValueError(f"hashFrom {mode!r} is not api-digest")
+    if mode == "api-digest":
+        if "checksums" in source or "checksumSuffix" in source:
+            raise ValueError("hashFrom api-digest takes no checksums and no checksumSuffix")
+        return release_digest_hash(owner, repo, tag, asset)
+    if "checksumSuffix" in source:
+        if "checksums" in source:
+            raise ValueError("checksums and checksumSuffix both name a checksum; name one")
+        return checksum_file_hash(release_asset_url(owner, repo, tag, asset), source["checksumSuffix"])
+    checksums = source.get("checksums", "SHA256SUMS").format(version=version)
+    return release_asset_hash(owner, repo, tag, asset, checksums)
+
+
+def npm_document(package: str) -> dict:
+    """The registry document of a package: its dist-tags and each version with its dist block.
+
+    The registry takes the slash of a scoped name as %2F, so @scope/name is escaped.
+    """
+    url = f"https://registry.npmjs.org/{urllib.parse.quote(package, safe='@')}"
+    with urllib.request.urlopen(url, timeout=30) as response:
+        return json.load(response)
+
+
+def pick_npm_version(document: dict, source: dict) -> str:
+    """The version an npm source names: a dist-tag, or the newest version of a line.
+
+    A name that was unpublished keeps its document but loses its versions; it is an error here,
+    not a version to write.
+    """
+    package = source["package"]
+    versions = document.get("versions") or {}
+    if not versions:
+        raise ValueError(f"npm package {package} publishes no version")
+    if "line" in source:
+        if "distTag" in source:
+            raise ValueError(f"{package}: line and distTag both pick a version; name one")
+        line = source["line"]
+        if not re.fullmatch(r"\d+(?:\.\d+)*", line):
+            raise ValueError(f"line {line!r} must be numbers such as 1.3")
+        include = source.get("includePrereleases", False)
+        candidates = [v for v in versions if on_line(v, line) and (include or version_key(v)[1])]
+        if not candidates:
+            raise ValueError(f"npm package {package} has no version on line {line}")
+        return max(candidates, key=version_key)
+    tag = source.get("distTag", "latest")
+    tags = document.get("dist-tags") or {}
+    if tag not in tags:
+        raise ValueError(f"npm package {package} has no dist-tag {tag!r}")
+    return tags[tag]
+
+
+def npm_version(source: dict) -> str:
+    return pick_npm_version(npm_document(source["package"]), source)
+
+
+def npm_integrity(package: str, version: str) -> str:
+    """The SRI sha512 the registry computed for one version's tarball; npm checks the same value."""
+    entry = (npm_document(package).get("versions") or {}).get(version)
+    if entry is None:
+        raise ValueError(f"npm package {package} has no version {version}")
+    integrity = (entry.get("dist") or {}).get("integrity", "")
+    if not integrity.startswith("sha512-"):
+        raise ValueError(f"npm package {package} {version} has no sha512 integrity")
+    return integrity
+
+
 def dependency_hash(name: str, path: str) -> str:
     """Build the package's attribute at path with a fake hash and read the real one from the error.
 
@@ -244,95 +377,120 @@ def pnpm_deps_hash(name: str) -> str:
     return dependency_hash(name, "web")
 
 
-def update(name: str, check_only: bool) -> bool:
-    """Return True when the package is current, False when a newer release exists.
+def source_version(source: dict) -> str:
+    """The newest version a source names. A manual source has none, so the caller never asks it."""
+    if source["type"] == "page-regex":
+        return page_version(source["url"], source["regex"], source.get("userAgent"))
+    if source["type"] == "npm":
+        return npm_version(source)
+    if "line" in source:
+        tag = line_tag(
+            source["owner"],
+            source["repo"],
+            source["tagPrefix"],
+            source["line"],
+            source.get("includePrereleases", False),
+        )
+    else:
+        tag = latest_tag(source["owner"], source["repo"], source.get("includePrereleases", False))
+    return tag_to_version(tag, source["tagPrefix"])
 
-    A manual source has no release to follow. It is reported as skipped and counts
-    as current, so the scheduled run does not fail on it.
+
+def fetch_source_hashes(name: str, source: dict, version: str, extension: dict | None = None) -> None:
+    """Writes the hashes of one version into its source, and into the extension when it is given.
+
+    Every hash of a source with several assets is read before the first is written, so a failed
+    download leaves the source as it was.
+    """
+    if source["type"] == "npm":
+        source["hash"] = npm_integrity(source["package"], version)
+        return
+    if source["type"] == "page-regex":
+        url = source["urlTemplate"].replace("{version}", version)
+        if "checksumSuffix" in source:
+            source["hash"] = checksum_file_hash(url, source["checksumSuffix"], source.get("userAgent"))
+        else:
+            source["hash"] = file_hash(url, source.get("userAgent"))
+        return
+    owner, repo = source["owner"], source["repo"]
+    tag = source["tagPrefix"] + version
+    if "platforms" in source:
+        # A source names one asset or a set of platforms, never both.
+        if "asset" in source:
+            raise ValueError(f"{name}: source names both asset and platforms")
+        hashes = {
+            system: release_hash(source, owner, repo, tag, platform["asset"].format(version=version), version)
+            for system, platform in source["platforms"].items()
+        }
+        for system, sri in hashes.items():
+            source["platforms"][system]["hash"] = sri
+    elif "asset" in source:
+        # A source may name a release asset instead of the tag archive. The archive has no
+        # vendored submodules, so a project that needs them publishes its source as an asset.
+        source["hash"] = release_hash(source, owner, repo, tag, source["asset"].format(version=version), version)
+    else:
+        source["hash"] = prefetch_hash(archive_url(owner, repo, tag))
+    if extension is not None:
+        extension["hash"] = release_hash(source, owner, repo, tag, extension["asset"], version)
+
+
+def update(name: str, check_only: bool) -> bool:
+    """Return True when nothing is newer, False when a newer release exists or was written.
+
+    The package and each of its components are checked on their own. A manual source has no
+    release to follow: it is reported as skipped and counts as current, so the scheduled run
+    does not fail on it.
     """
     data = load(name)
-    source = data["source"]
-    if source["type"] == "manual":
-        print(f"{name}: manual source, not checked")
-        return True
-    if source["type"] == "page-regex":
-        version = page_version(source["url"], source["regex"], source.get("userAgent"))
-    else:
-        if "line" in source:
-            tag = line_tag(
-                source["owner"],
-                source["repo"],
-                source["tagPrefix"],
-                source["line"],
-                source.get("includePrereleases", False),
-            )
-        else:
-            tag = latest_tag(source["owner"], source["repo"], source.get("includePrereleases", False))
-        version = tag_to_version(tag, source["tagPrefix"])
-    if version == data["version"]:
-        print(f"{name}: {version} is current")
-        return True
-    # A release that was withdrawn or a page that lists an old archive must not move the
-    # package backwards: the version stays, and the run is not red for it.
-    if not is_newer(version, data["version"]):
-        print(f"{name}: source names {version}, not newer than {data['version']}; kept")
-        return True
-    if check_only:
-        print(f"{name}: {data['version']} -> {version} available")
-        return False
+    blocks = [(name, data), *((f"{name}.{key}", block) for key, block in data.get("components", {}).items())]
+    pending = []
+    for label, block in blocks:
+        source = block["source"]
+        if source["type"] == "manual":
+            print(f"{label}: manual source, not checked")
+            continue
+        version = source_version(source)
+        if version == block["version"]:
+            print(f"{label}: {version} is current")
+            continue
+        # A release that was withdrawn or a page that lists an old archive must not move the
+        # package backwards: the version stays, and the run is not red for it.
+        if not is_newer(version, block["version"]):
+            print(f"{label}: source names {version}, not newer than {block['version']}; kept")
+            continue
+        if check_only:
+            print(f"{label}: {block['version']} -> {version} available")
+        pending.append((label, block, version))
+    if check_only or not pending:
+        return not pending
 
     # When any hash fails, version.json goes back to what it was: the package keeps its old
-    # version and never holds a fake or half-updated hash.
+    # versions and never holds a fake or half-updated hash.
     original = version_file(name).read_text()
     try:
-        if source["type"] == "page-regex":
-            url = source["urlTemplate"].replace("{version}", version)
-            source["hash"] = file_hash(url, source.get("userAgent"))
-        else:
-            tag = source["tagPrefix"] + version
-            # A source may name a release asset instead of the tag archive. The archive has no
-            # vendored submodules, so a project that needs them publishes its source as an asset.
-            # The checksum manifest names the release file that lists the SHA-256 of every asset.
-            checksums = source.get("checksums", "SHA256SUMS")
-            if "platforms" in source:
-                # Every hash is read before any is written, so a failed download leaves the file as it was.
-                if "asset" in source:
-                    raise ValueError(f"{name}: source names both asset and platforms")
-                hashes = {
-                    system: release_asset_hash(
-                        source["owner"], source["repo"], tag, platform["asset"].format(version=version), checksums
-                    )
-                    for system, platform in source["platforms"].items()
-                }
-                for system, sri in hashes.items():
-                    source["platforms"][system]["hash"] = sri
-            elif "asset" in source:
-                asset = source["asset"].format(version=version)
-                source["hash"] = release_asset_hash(source["owner"], source["repo"], tag, asset, checksums)
-            else:
-                source["hash"] = prefetch_hash(archive_url(source["owner"], source["repo"], tag))
-            if "extension" in data:
-                extension = data["extension"]
-                extension["hash"] = release_asset_hash(
-                    source["owner"], source["repo"], tag, extension["asset"], checksums
-                )
-        data["version"] = version
-        # The hashes below come from builds, and those builds read the new version from disk.
-        if "pnpmDepsHash" in data:
-            data["pnpmDepsHash"] = FAKE_HASH
-            save(name, data)
-            data["pnpmDepsHash"] = pnpm_deps_hash(name)
-        # Each path is built in turn with its fake hash on disk. One build may need an earlier
-        # hash to be real already, so the paths are not built in parallel.
-        for path in list(data.get("dependencyHashes", {})):
-            data["dependencyHashes"][path] = FAKE_HASH
-            save(name, data)
-            data["dependencyHashes"][path] = dependency_hash(name, path)
+        for label, block, version in pending:
+            is_package = block is data
+            fetch_source_hashes(label, block["source"], version, data.get("extension") if is_package else None)
+            block["version"] = version
         save(name, data)
+        if any(block is data for _, block, _ in pending):
+            # The hashes below come from builds, and those builds read the new version from disk.
+            if "pnpmDepsHash" in data:
+                data["pnpmDepsHash"] = FAKE_HASH
+                save(name, data)
+                data["pnpmDepsHash"] = pnpm_deps_hash(name)
+            # Each path is built in turn with its fake hash on disk. One build may need an earlier
+            # hash to be real already, so the paths are not built in parallel.
+            for path in list(data.get("dependencyHashes", {})):
+                data["dependencyHashes"][path] = FAKE_HASH
+                save(name, data)
+                data["dependencyHashes"][path] = dependency_hash(name, path)
+            save(name, data)
     except Exception:
         version_file(name).write_text(original)
         raise
-    print(f"{name}: updated to {version}")
+    for label, _, version in pending:
+        print(f"{label}: updated to {version}")
     return False
 
 

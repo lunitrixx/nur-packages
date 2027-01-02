@@ -1,0 +1,27 @@
+{
+  "tag_name": "v3.8.3",
+  "prerelease": false,
+  "draft": false,
+  "assets": [
+    {
+      "name": "traefik-v3.8.3.src.tar.gz",
+      "digest": "sha256:9d16fbe0c59d93bb009ec42270ec87211a9ebe48e87c35fd3e3f08b0c5bb0bbd",
+      "browser_download_url": "https://github.com/traefik/traefik/releases/download/v3.8.3/traefik-v3.8.3.src.tar.gz"
+    },
+    {
+      "name": "traefik_v3.8.3_checksums.txt",
+      "digest": "sha256:1af943d7a862e599b2cf74d44d982687a6be2074bc13cb3dc019ae4d731caa50",
+      "browser_download_url": "https://github.com/traefik/traefik/releases/download/v3.8.3/traefik_v3.8.3_checksums.txt"
+    },
+    {
+      "name": "traefik_v3.8.3_linux_amd64.tar.gz",
+      "digest": "sha256:363fd1d499dd6a17b9acab8650a254f9d3581f115c0d46c8f6ad21fc98743cd1",
+      "browser_download_url": "https://github.com/traefik/traefik/releases/download/v3.8.3/traefik_v3.8.3_linux_amd64.tar.gz"
+    },
+    {
+      "name": "traefik_v3.8.3_linux_arm64.tar.gz",
+      "digest": "sha256:eba6d6d2ba625e757aa1c4eb0556aff69427939defa769199e45792d4b6dea23",
+      "browser_download_url": "https://github.com/traefik/traefik/releases/download/v3.8.3/traefik_v3.8.3_linux_arm64.tar.gz"
+    }
+  ]
+}

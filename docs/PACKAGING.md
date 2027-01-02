@@ -41,10 +41,33 @@ rule says so.
     does not take `1.30.x`. Drafts and pre-releases are skipped unless `includePrereleases` is set. The release list is
     read up to five pages of 100, so a line that has fallen outside the newest 500 releases is an error, not a guess.
   - `source.platforms`: one entry per Nix system, `{ "asset": "name-{version}-....tar.gz", "hash": "sha256-..." }`. The
-    asset name is a template with `{version}`; each hash is checked against the release's checksum manifest. A
+    asset name is a template with `{version}`; each hash is checked against the release's checksum manifest, or as `hashFrom` or `checksumSuffix` says (below). A
     package with `platforms` has no `source.hash`, and it does not also name `source.asset`. All hashes are written
     together or not at all.
-  - `dependencyHashes`: an object from the attribute path of a sub-derivation to its hash, for example
+  - `source.checksums` names the manifest that lists the SHA-256 of each asset, for example `SHA256SUMS`. It may carry
+  `{version}`, as in `traefik_v{version}_checksums.txt`, which names a manifest per release.
+- `source.hashFrom: "api-digest"`: the hash of an asset comes from the `digest` field the GitHub release API records for it,
+  not from a manifest. The vendor publishes no statement of its own for that asset, so the weaker trust is stated in the
+  file. The download is checked against the digest before the hash is written. Example, the traefik source archive, which
+  its checksum manifest does not list:
+  `"source": { "type": "github-release", ..., "asset": "traefik-v{version}.src.tar.gz", "hashFrom": "api-digest" }`.
+  It excludes `checksums` and `checksumSuffix`.
+- `source.checksumSuffix: ".sha512"` (or `".sha256"`): the vendor publishes a checksum file next to each archive, named
+  `<archive><suffix>`, in the `<digest>  <file name>` format. The updater reads that file, downloads the archive, and
+  writes the hash only when the two match. Used on a `page-regex` source, for example Elasticsearch:
+  `"source": { "type": "page-regex", ..., "urlTemplate": "https://artifacts.elastic.co/.../elasticsearch-{version}-linux-x86_64.tar.gz", "checksumSuffix": ".sha512" }`.
+  It excludes `checksums`.
+- `source.type: "npm"`: the version comes from the registry's dist-tag `distTag` (default `latest`), or from `line`
+  (the newest bare version of that line; `includePrereleases` allows a prerelease). The hash is the `dist.integrity` of
+  that version, an SRI `sha512-` string the registry computed when it was published, so no tarball is downloaded. Example:
+  `"source": { "type": "npm", "package": "meshcentral", "hash": "sha512-..." }`. A name that is unpublished has no
+  dist-tag and no version; the updater reports it and keeps the old version.
+- `components.<name>`: a further version of the package with its own `version` and `source`, for example a frontend
+  that ships from another repository. Each component is updated on its own, and the package's `version` and
+  `dependencyHashes` do not move with it. The package reads `(lib.importJSON ./version.json).components.<name>.version`.
+  Example: `"components": { "web": { "version": "10.6.0", "source": { "type": "github-release", ... } } }`. A component
+  whose source is `manual` is not checked.
+- `dependencyHashes`: an object from the attribute path of a sub-derivation to its hash, for example
     `{ "goModules": "sha256-..." }` for `vendorHash` or `{ "web.npmDeps": "sha256-..." }` for `npmDepsHash`. The
     empty path is the package itself. The package reads its own entry, for example
     `(lib.importJSON ./version.json).dependencyHashes.goModules`. The updater writes a fake hash, builds the attribute
