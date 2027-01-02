@@ -7,6 +7,7 @@
   bitwig-studio6 = pkgs.callPackage ./pkgs/bitwig-studio6 { };
   crowdsec = pkgs.callPackage ./pkgs/crowdsec { };
   hadolint = pkgs.callPackage ./pkgs/hadolint { };
+  mimir = pkgs.callPackage ./pkgs/mimir { };
   muscriptor = pkgs.callPackage ./pkgs/muscriptor { };
   php85 = pkgs.callPackage ./pkgs/php85 { };
   php86 = pkgs.callPackage ./pkgs/php86 { };

@@ -4,6 +4,7 @@ final: _prev: {
   bitwig-studio6 = final.callPackage ../pkgs/bitwig-studio6 { };
   crowdsec = final.callPackage ../pkgs/crowdsec { };
   hadolint = final.callPackage ../pkgs/hadolint { };
+  mimir = final.callPackage ../pkgs/mimir { };
   muscriptor = final.callPackage ../pkgs/muscriptor { };
   php85 = final.callPackage ../pkgs/php85 { };
   php86 = final.callPackage ../pkgs/php86 { };
