@@ -6,6 +6,7 @@
   bitwig-agent = pkgs.callPackage ./pkgs/bitwig-agent { };
   bitwig-studio6 = pkgs.callPackage ./pkgs/bitwig-studio6 { };
   crowdsec = pkgs.callPackage ./pkgs/crowdsec { };
+  fontbase = pkgs.callPackage ./pkgs/fontbase { };
   hadolint = pkgs.callPackage ./pkgs/hadolint { };
   muscriptor = pkgs.callPackage ./pkgs/muscriptor { };
   php85 = pkgs.callPackage ./pkgs/php85 { };
