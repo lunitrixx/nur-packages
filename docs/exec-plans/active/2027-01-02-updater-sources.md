@@ -1,7 +1,7 @@
 # Updater: the sources of the remaining packages
 
 Agent profile: claude-haiku
-Status: queued
+Status: running
 
 ## 1. Goal and non-goals
 
