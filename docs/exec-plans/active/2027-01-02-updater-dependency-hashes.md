@@ -1,7 +1,7 @@
 # Updater: dependency hashes, platform hashes and release lines
 
 Agent profile: claude-haiku
-Status: queued
+Status: running
 
 ## 1. Goal and non-goals
 
