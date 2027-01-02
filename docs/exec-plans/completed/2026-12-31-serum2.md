@@ -19,7 +19,7 @@ Acceptance criteria: the package builds here; its output has the same file list 
 binaries as the old package repository build of the same version; its tests are carried over and green; `version.json` is read by
 the package and read and written by the updater; the updater reports it current.
 
-Non-goals: the other music packages; removing it from the old package repository; switching lunitrixx/nix-config to this
+Non-goals: the other music packages; removing it from the old package repository; switching the owner's system configuration to this
 overlay (follow-up plans).
 
 ## 2. Current state (2026-12-31, measured by the orchestrator)
@@ -51,7 +51,7 @@ Facts shared by all four packages:
 - This repository: `pkgs/muscriptor` and `pkgs/bitwig-agent` show the pattern; `version.json` today knows the source
   type `github-release` (`owner`, `repo`, `tagPrefix`, `hash`); `bitwig-agent` adds an `extension` asset. The updater is
   `scripts/updater/index.py` with tests in `scripts/updater/test_index.py`.
-- Consumers: lunitrixx/nix-config uses `pkgs.audiogridder`, `pkgs.serum2`, `pkgs.toneboosters-archive` and
+- Consumers: the owner's system configuration uses `pkgs.audiogridder`, `pkgs.serum2`, `pkgs.toneboosters-archive` and
   `pkgs.bitwig-studio6` through the old package repository overlay (`modules/home/audio-plugins`, `modules/home/bitwig`).
 
 
@@ -114,7 +114,7 @@ These rules land as `docs/PACKAGING.md` through `feat/editorconfig-formatter`.
 
 ## 8. Risks and rollback
 
-Revert the merge; nothing consumes the package from here until the nix-config plan.
+Revert the merge; nothing consumes the package from here until the plan for the owner's system configuration.
 
 ## 9. Progress log
 

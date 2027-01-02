@@ -39,8 +39,7 @@ absolute paths under `/home` and `~/`. Line numbers are those before the change.
 - `2026-12-31-skeleton-and-muscriptor.md`: line 115 quoted the search command with its words; now "a search with the orchestrator's word
   list (not stored here)". Line 137 had a home-directory cache path; now "the user cache directory of muscriptor".
 
-Not changed, on purpose: `lunitrixx/nur-packages` and `lunitrixx/nix-config` are public GitHub names, not paths under `/home`
-(see open questions). `modules/home/...` is a repository-relative module path. No hit in `README.md`, `AGENTS.md`, `docs/` outside the
+Not changed, on purpose: `lunitrixx/nur-packages` is this repository, not a path under `/home`. `modules/home/...` is a repository-relative module path. No hit in `README.md`, `AGENTS.md`, `docs/` outside the
 plans, `.github/`, `scripts/` or any `pkgs/*` file.
 
 ## 4. Design
@@ -78,11 +77,12 @@ plans, `.github/`, `scripts/` or any `pkgs/*` file.
   their host, organisation and path markers, then the owner's word list arrived mid-turn. Searched with it: hits listed in section 3,
   replaced as described there. A second pass found and replaced the last hits (a private host name, a home-directory cache path,
   a search command quoting the words).
-- 2027-01-02: verification. Search with the word list on the branch: no hit except `modules/home/...` and `lunitrixx/...` (not
+- 2027-01-02: verification. Search with the word list on the branch: no hit except `modules/home/...` and `lunitrixx/nur-packages` (not
   `/home` paths). `nix flake check --no-build`: "all checks passed!" (aarch64-linux omitted, as before). No VM runs.
 - 2027-01-02: step 4 done. Plan moved to `completed/` with status `review`.
+- 2027-01-02, orchestrator review: the owner's system configuration repository is private, not public. Its name is removed from every
+  plan on the branch (replaced by "the owner's system configuration"), and the open question about it is removed.
 
 ## 10. Open questions
 
-- For the owner: `lunitrixx/nix-config` stays in seven plans (as the owner's own public configuration repository name; not a path under
-  `/home`, not a company name). If it should go too, it is the same one-line replacement in each file: say so and it is done. Not blocking.
+None.
