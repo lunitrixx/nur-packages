@@ -1,7 +1,7 @@
 # Start every package in a native NixOS container
 
 Agent profile: claude-haiku
-Status: queued
+Status: running
 
 ## 1. Goal and non-goals
 
