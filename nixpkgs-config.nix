@@ -5,6 +5,7 @@
     pkg:
     builtins.elem (pkg.pname or "") [
       "bitwig-studio6"
+      "fontbase"
       "serum2"
       "toneboosters-archive"
     ];
