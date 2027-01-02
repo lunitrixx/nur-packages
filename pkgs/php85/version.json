@@ -1,0 +1,10 @@
+{
+  "version": "8.5.14",
+  "source": {
+    "type": "page-regex",
+    "url": "https://www.php.net/releases/index.php?json&version=8.5",
+    "regex": "php-(8\\.5\\.\\d+)\\.tar\\.bz2",
+    "urlTemplate": "https://www.php.net/distributions/php-{version}.tar.bz2",
+    "hash": "sha256-WUYwOQMRtaVBTBCXYpDBx8zInf1lJ+qMqSh7ZkMJPFU="
+  }
+}
