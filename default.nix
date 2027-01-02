@@ -7,6 +7,7 @@
   bitwig-studio6 = pkgs.callPackage ./pkgs/bitwig-studio6 { };
   muscriptor = pkgs.callPackage ./pkgs/muscriptor { };
   php85 = pkgs.callPackage ./pkgs/php85 { };
+  php86 = pkgs.callPackage ./pkgs/php86 { };
   serum2 = pkgs.callPackage ./pkgs/serum2 { };
   toneboosters-archive = pkgs.callPackage ./pkgs/toneboosters-archive { };
 }
