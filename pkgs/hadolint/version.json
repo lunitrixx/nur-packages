@@ -1,0 +1,20 @@
+{
+  "version": "2.20.0",
+  "source": {
+    "type": "github-release",
+    "owner": "hadolint",
+    "repo": "hadolint",
+    "tagPrefix": "v",
+    "checksums": "checksums.sha256",
+    "platforms": {
+      "x86_64-linux": {
+        "asset": "hadolint-linux-x86_64",
+        "hash": "sha256-3YBWbvQMNCYgc7KgHO+D4dfHqrr8w4lyPMji2KFojDo="
+      },
+      "aarch64-linux": {
+        "asset": "hadolint-linux-arm64",
+        "hash": "sha256-nAeR1ccyH8/fEv8DcbvamuIa9B5kq9K5/aKizEO0IfY="
+      }
+    }
+  }
+}

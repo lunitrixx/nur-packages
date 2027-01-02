@@ -2,6 +2,7 @@ final: _prev: {
   audiogridder = final.callPackage ../pkgs/audiogridder { };
   bitwig-agent = final.callPackage ../pkgs/bitwig-agent { };
   bitwig-studio6 = final.callPackage ../pkgs/bitwig-studio6 { };
+  hadolint = final.callPackage ../pkgs/hadolint { };
   muscriptor = final.callPackage ../pkgs/muscriptor { };
   php85 = final.callPackage ../pkgs/php85 { };
   serum2 = final.callPackage ../pkgs/serum2 { };
