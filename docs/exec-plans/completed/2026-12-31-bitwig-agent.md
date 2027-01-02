@@ -23,7 +23,7 @@ evaluation, and the updater keeps the Python package and the extension on the sa
 
 Non-goals:
 
-- Installing it on a host, placing the extension, or registering the MCP server. That is the nix-config plan
+- Installing it on a host, placing the extension, or registering the MCP server. That is the plan for the owner's system configuration
   `docs/exec-plans/active/2026-12-31-bitwig-agent-mcp.md` on branch `feat/bitwig-agent-mcp`, merged after this one.
 - The `analysis` extra (`music21`): not in nixpkgs (measured 2026-12-31). Without it `project analyze` skips harmony
   and `song view` reports chords as unknown (upstream `INSTALL.md`). Packaging music21 is a later plan if wanted.
@@ -128,7 +128,7 @@ Decisions:
 - Upstream tests may need a running Bitwig: disable only those, each with a reason. Detected by the build log.
 - `mcp` 2.3.0 is the lower bound of the upstream range; if the build's dependency check fails on a version bound,
   report it, do not relax bounds silently (`pythonRelaxDeps` only with a reason in a comment).
-- Rollback: revert the merge; nothing consumes the package until the nix-config plan merges.
+- Rollback: revert the merge; nothing consumes the package until the plan for the owner's system configuration merges.
 
 ## 9. Progress log
 

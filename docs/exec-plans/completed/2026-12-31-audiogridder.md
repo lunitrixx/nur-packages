@@ -1,11 +1,11 @@
-# Move audiogridder from nixified/nix-packages into this repository
+# Move audiogridder from the old package repository into this repository
 
 Agent profile: claude-haiku
 Status: done
 
 ## 1. Goal and non-goals
 
-Owner, 2026-12-31: "Dann kannst du anfangen das Musik-Zeug aus nixified-nix-packages in meine NUR-Packages-Repo zu
+Owner, 2026-12-31: "Dann kannst du anfangen das Musik-Zeug aus dem alten Paket-Repository in meine NUR-Packages-Repo zu
 übernehmen, aber nach dem neuen Muster bitte. Immer mit der version.json. Sollte klar sein." Then: "Das sind 4 Agenten und
 4 PRs [...] Außerdem kannst du gleich schauen, ob es neuere Versionen gibt bei der Gelegenheit." And on the repository:
 "die Scripts [...] nur den Aufbau, aber mit eigenem, besserem Code" (spelling corrected).
@@ -16,15 +16,15 @@ registered in `default.nix` and `overlays/default.nix`, tests through `passthru.
 (`feat/audiogridder`), one pull request. The other three music packages are separate branches with their own agents.
 
 Acceptance criteria: the package builds here; its output has the same file list and identical plugin or program
-binaries as the nix-packages build of the same version; its tests are carried over and green; `version.json` is read by
+binaries as the old package repository build of the same version; its tests are carried over and green; `version.json` is read by
 the package and read and written by the updater; the updater reports it current.
 
-Non-goals: the other music packages; removing it from nixified/nix-packages; switching lunitrixx/nix-config to this
+Non-goals: the other music packages; removing it from the old package repository; switching the owner's system configuration to this
 overlay (follow-up plans).
 
 ## 2. Current state (2026-12-31, measured by the orchestrator)
 
-- Source: `~/cattery/cathouse/git.headfirst.cloud/nixified/nix-packages/pkgs/by-name/au/audiogridder/` at `952b6c9`;
+- Source: `pkgs/by-name/au/audiogridder/` of the old package repository at `952b6c9`;
   version there: 1.3.6.
 - Newest upstream: 1.3.6 (git tags, measured 2026-12-31: v1.3.6 is the newest).
 - Tests to carry over: the smoke check (entry `audiogridder`) and the end-to-end test `modules/flake/checks/audiogridder-e2e-test.nix` with its JUCE host directory.
@@ -32,8 +32,7 @@ overlay (follow-up plans).
 Facts shared by all four packages:
  (2026-12-31, measured by the orchestrator)
 
-- Source repository: `git.headfirst.cloud/nixified/nix-packages` at `952b6c9` (2026-12-31), checked out at
-  `~/cattery/cathouse/git.headfirst.cloud/nixified/nix-packages`. Packages under `pkgs/by-name/<xx>/<name>/package.nix`:
+- Source repository: the old package repository at `952b6c9` (2026-12-31), checked out locally (path not recorded). Packages under `pkgs/by-name/<xx>/<name>/package.nix`:
   - `au/audiogridder/` with `package.nix`, `cpuinfo-linux-sleep.patch`, `prepare-before-plugins.patch`;
   - `bi/bitwig-studio6/package.nix` (vendored from nixpkgs 6.0.6, bumped to 6.1.10);
   - `se/serum2/package.nix` (`requireFile`, name `Serum2_Linux_Beta_26-10-31_bbcd310_x86_64.tar.xz`, sha256
@@ -52,13 +51,13 @@ Facts shared by all four packages:
 - This repository: `pkgs/muscriptor` and `pkgs/bitwig-agent` show the pattern; `version.json` today knows the source
   type `github-release` (`owner`, `repo`, `tagPrefix`, `hash`); `bitwig-agent` adds an `extension` asset. The updater is
   `scripts/updater/index.py` with tests in `scripts/updater/test_index.py`.
-- Consumers: lunitrixx/nix-config uses `pkgs.audiogridder`, `pkgs.serum2`, `pkgs.toneboosters-archive` and
-  `pkgs.bitwig-studio6` through the nix-packages overlay (`modules/home/audio-plugins`, `modules/home/bitwig`).
+- Consumers: the owner's system configuration uses `pkgs.audiogridder`, `pkgs.serum2`, `pkgs.toneboosters-archive` and
+  `pkgs.bitwig-studio6` through the old package repository overlay (`modules/home/audio-plugins`, `modules/home/bitwig`).
 
 
 ## 3. Research
 
-Read the package, its patches, tests and its `upstreams.toml` entry in nix-packages, and `pkgs/muscriptor` and
+Read the package, its patches, tests and its `upstreams.toml` entry in the old package repository, and `pkgs/muscriptor` and
 `pkgs/bitwig-agent` here for the pattern. Copy the build logic and every comment that records a decision; write the
 version and source handling anew around `version.json`. The scripts of this repository are its own code: extend them
 in their style with tests, never paste code from elsewhere.
@@ -99,7 +98,7 @@ These rules land as `docs/PACKAGING.md` through `feat/editorconfig-formatter`.
 
 1. Research; findings with file references in the progress log.
 2. Updater change with tests: `python3 -m unittest discover -s scripts/updater` green.
-3. Package and tests: `nix build .#audiogridder -L`; compare with the nix-packages build (`diff` of the file lists, `cmp` of the
+3. Package and tests: `nix build .#audiogridder -L`; compare with the old package repository build (`diff` of the file lists, `cmp` of the
    binaries); `nix build .#checks.x86_64-linux.<test>` green.
 4. `nix fmt` (if the formatter branch has landed on main, after merging origin/main), `nix flake check -L` and the NUR
    evaluation command of `.github/workflows/build.yml`, all green.
@@ -109,13 +108,13 @@ These rules land as `docs/PACKAGING.md` through `feat/editorconfig-formatter`.
 
 ## 7. Verification
 
-- `nix build .#audiogridder` and its tests green; comparison with nix-packages recorded.
+- `nix build .#audiogridder` and its tests green; comparison with the old package repository recorded.
 - `nix flake check -L` and the NUR evaluation green.
 - Updater dry run reports `audiogridder` current (or manual for serum2).
 
 ## 8. Risks and rollback
 
-Revert the merge; nothing consumes the package from here until the nix-config plan.
+Revert the merge; nothing consumes the package from here until the plan for the owner's system configuration.
 
 ## 9. Progress log
 
