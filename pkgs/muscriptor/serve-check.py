@@ -1,13 +1,12 @@
 """Start `muscriptor serve` on a local tiny model and fetch its web UI.
 
-The published weights are gated on Hugging Face and the Nix sandbox has no
-network, so the check writes a randomly initialised model of the same
-architecture into a directory and serves that. The serve command, the model
-loader and the mount of the web UI are the ones a user runs.
+The model is the one tiny-model.py writes, because the published weights are
+gated on Hugging Face and the Nix sandbox has no network. The serve command,
+the model loader and the mount of the web UI are the ones a user runs.
+
+Usage: serve-check.py <muscriptor> <tiny.safetensors> <workdir>
 """
 
-import dataclasses
-import json
 import socket
 import subprocess
 import sys
@@ -16,12 +15,6 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import torch
-from muscriptor.transcription_model import _CONFIG_FILENAME, _build_model, _ModelConfig
-from safetensors.torch import save_file
-
-# Same vocabulary size as the published variants; everything else is small.
-CONFIG = _ModelConfig(dim=64, num_heads=4, num_layers=2, card=1395)
 TIMEOUT_S = 180
 
 
@@ -29,15 +22,6 @@ def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return sock.getsockname()[1]
-
-
-def write_model(directory: Path) -> Path:
-    torch.manual_seed(0)
-    model = _build_model(torch.device("cpu"), CONFIG)
-    weights = directory / "tiny.safetensors"
-    save_file({name: tensor.clone() for name, tensor in model.state_dict().items()}, weights)
-    (directory / _CONFIG_FILENAME).write_text(json.dumps(dataclasses.asdict(CONFIG)))
-    return weights
 
 
 def fetch_when_up(url: str, server: subprocess.Popen) -> str:
@@ -54,9 +38,8 @@ def fetch_when_up(url: str, server: subprocess.Popen) -> str:
 
 
 def main(argv: list[str]) -> int:
-    muscriptor_bin, workdir = argv[1], Path(argv[2])
+    muscriptor_bin, weights, workdir = argv[1], Path(argv[2]), Path(argv[3])
     workdir.mkdir(parents=True, exist_ok=True)
-    weights = write_model(workdir)
     port = free_port()
     with (workdir / "serve.log").open("w") as log:
         server = subprocess.Popen(

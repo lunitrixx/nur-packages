@@ -1,7 +1,7 @@
 # Start every package in a native NixOS container
 
 Agent profile: claude-haiku
-Status: running
+Status: review
 
 ## 1. Goal and non-goals
 
@@ -105,7 +105,35 @@ A test with neither units, ports, script nor graphical is an error: it would pro
 ## 9. Progress log
 
 - 2027-01-02: plan written.
+- 2027-01-02, step 1 (verified, nixpkgs 0a961f2, redis-main as the service): `tests/start-test/cases.nix`, each case a VM
+  run on this machine.
+  - `ok` (redis, port 6379, ping): passes, `vm-test-run-start-redis-ok` builds, 28 s.
+  - `exits` (unit `false`): `Exception: unit exits failed in the container`, with the journal of the unit.
+  - `restarts` (`true`, Restart=always, no start limit): `unit restarts is not stable: ... NRestarts 17 became 25 within
+    ten seconds`.
+  - `noport` (redis, port 6380 nobody listens on): `Exception: nothing listens on port 6380 inside the container after 60 s`.
+  - `empty` (no units, ports or script): eval error `start test empty checks nothing: give units, ports or script`.
+  - Two things found on the way, both of the test config and not the framework: a named redis server defaults to port 0
+    (no TCP), and `callPackage` fills a missing argument `units` from `pkgs.units`, so `lib/start-test.nix` reads its
+    options from the argument set.
+- 2027-01-02, step 2: `scripts/start/index.py` and `test_index.py` (18 unit tests, run by `scripts-unit-tests` in the flake).
+  Not verified by a real start run against a package in the script itself; `muscriptor` below went through the script.
+- 2027-01-02, step 3, muscriptor: `python3 scripts/start/index.py muscriptor` gave `muscriptor: ok (38 s)`.
+  The serve check was refactored to share the tiny model (`pkgs/muscriptor/tiny-model.py`, `tiny-model.nix`) with the start
+  test, which is a file beyond section 5 of this plan. `nix build .#muscriptor.tests.serve` passes.
+- 2027-01-02, step 3, audiogridder: NOT RUN. The orchestrator ordered no more VM runs on this machine (systemd-oomd
+  kills agents during VM runs). The test is written (`pkgs/audiogridder/default.nix`, `passthru.startTest`, units `xvfb`
+  and `audiogridder-server`, port 55056, `graphical = true`). Its state is open, see Open questions.
+- Deviation from section 4: the `graphical` option starts the virtual X server and a normal user `tester`, but checks no
+  window. The server's window `AudioGridderServer` (SplashWindow, `Server.cpp:1170` hides it after the plugin list is
+  loaded) exists only while the server starts, so a window check after the units were stable would usually find nothing.
+- Not run: `nix flake check` (it starts the existing VM tests, which the orchestrator forbade), `--all`, `audiogridder`.
+  Run by me: `scripts-unit-tests`, `formatting`, `readme-current` checks (no VM).
+- Step 4 (docs): `docs/PACKAGING.md` section Tests, `AGENTS.md` one line, `flake.nix` unit-test line done.
 
 ## 10. Open questions
 
-None.
+- Does `audiogridder` pass its start test? Not run by the agent (VM runs forbidden on the workstation). Person: the
+  orchestrator, with `python3 scripts/start/index.py audiogridder`; if it fails, the log tail is in its output.
+- Is a `graphical` option without a window check acceptable, or must the window check be made reliable some other way
+  (the window exists only during start)? Person: the owner.

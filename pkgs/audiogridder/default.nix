@@ -158,6 +158,28 @@ stdenv.mkDerivation (finalAttrs: {
       smoke = callPackage ./check.nix { audiogridder = finalAttrs.finalPackage; };
       e2e = callPackage ./e2e-check.nix { audiogridder = finalAttrs.finalPackage; };
     };
+    # The server needs a display even in -server mode (its splash window), so it runs under the virtual X server
+    # of the start test, as a normal user. Its port answers once the plugin list is loaded.
+    startTest = callPackage ../../lib/start-test.nix {
+      name = "audiogridder";
+      graphical = true;
+      config.systemd.services.audiogridder-server = {
+        wantedBy = [ "multi-user.target" ];
+        after = [ "xvfb.service" ];
+        requires = [ "xvfb.service" ];
+        serviceConfig = {
+          User = "tester";
+          ExecStart = "${lib.getExe finalAttrs.finalPackage} -server";
+          Restart = "no";
+        };
+      };
+      units = [
+        "xvfb"
+        "audiogridder-server"
+      ];
+      ports = [ 55056 ];
+      memory = 3072;
+    };
   };
 
   meta = {

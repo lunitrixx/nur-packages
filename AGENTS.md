@@ -40,6 +40,7 @@ Map of this repository for AI coding agents. Keep this file short.
 - Every package is `pkgs/<name>/default.nix` plus `pkgs/<name>/version.json`. Version, sources and hashes live only in
   `version.json`; `scripts/updater` keeps it current. A package whose source cannot be fetched uses the source type
   `manual`.
+- A package that must run has a `passthru.startTest`; `scripts/start/index.py` runs it in a native NixOS container, one at a time.
 - Code quality: `docs/PACKAGING.md`. Scripts use the Python standard library only, with `unittest` tests; no other
   runtime and no dependencies.
 - A workflow change runs locally with `act` on the Podman socket before it is pushed. Online runs are red only for real

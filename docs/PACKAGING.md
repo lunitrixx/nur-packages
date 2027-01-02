@@ -68,6 +68,9 @@ rule says so.
 - Tests go in `passthru.tests`, a set of derivations that build when the test passes. Manual:
   `doc/stdenv/passthru.chapter.md`, `passthru.tests`.
 - Upstream tests that run during the build stay in the build's check phase (`nativeCheckInputs`, `pytestCheckHook`).
+- A package that must run, not only build, sets `passthru.startTest` with `lib/start-test.nix`: a NixOS test that starts
+  the package in a native container and checks its units, ports and a script. It is not in `passthru.tests`, because
+  `nix flake check` would start a virtual machine for it. Run it with `scripts/start/index.py <name>`.
 
 ## Paths to programs
 
