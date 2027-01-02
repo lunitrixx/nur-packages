@@ -11,6 +11,7 @@
   makeWrapper,
   fluidsynth,
   musescore,
+  curl,
   callPackage,
 }:
 let
@@ -123,9 +124,30 @@ python313.pkgs.buildPythonApplication (finalAttrs: {
   passthru = {
     packageType = "custom";
     inherit web;
+    tinyModel = callPackage ./tiny-model.nix {
+      python = python313;
+      muscriptor = finalAttrs.finalPackage;
+    };
     tests.serve = callPackage ./serve-check.nix {
       python = python313;
       muscriptor = finalAttrs.finalPackage;
+      inherit (finalAttrs.finalPackage.passthru) tinyModel;
+    };
+    # The serve command of a user, with the tiny model in place of the gated weights. The web UI answers on the
+    # default port; a model that failed to load stops the unit, which fails the test at once.
+    startTest = callPackage ../../lib/start-test.nix {
+      name = "muscriptor";
+      config.systemd.services.muscriptor = {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          ExecStart = "${lib.getExe finalAttrs.finalPackage} serve --host 127.0.0.1 --port 8222 --device cpu --model ${finalAttrs.finalPackage.passthru.tinyModel}/tiny.safetensors";
+          Restart = "no";
+        };
+      };
+      units = [ "muscriptor" ];
+      ports = [ 8222 ];
+      script = "${curl}/bin/curl --fail --silent --show-error http://127.0.0.1:8222/ | grep -qi '<html'";
+      memory = 4096;
     };
   };
 

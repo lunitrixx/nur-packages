@@ -97,6 +97,7 @@
                 cd ${./scripts}
                 python3 -m unittest discover -s updater -p 'test_*.py'
                 python3 -m unittest discover -s list -p 'test_*.py'
+                python3 -m unittest discover -s start -p 'test_*.py'
                 touch $out
               '';
           # The public Cachix cache receives only what ci.nix selects.

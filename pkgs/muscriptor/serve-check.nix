@@ -3,22 +3,14 @@
   runCommand,
   python,
   muscriptor,
+  tinyModel,
 }:
-let
-  # The script imports muscriptor from its site-packages next to the
-  # dependency environment; withPackages cannot take the application itself.
-  pythonWithDependencies = python.withPackages (_: muscriptor.dependencies);
-in
 runCommand "muscriptor-serve-check"
   {
     strictDeps = true;
-    nativeBuildInputs = [
-      pythonWithDependencies
-      muscriptor
-    ];
+    nativeBuildInputs = [ muscriptor ];
   }
   ''
-    export PYTHONPATH=${muscriptor}/${python.sitePackages}
-    ${lib.getExe' pythonWithDependencies "python3"} ${./serve-check.py} ${lib.getExe muscriptor} "$TMPDIR/serve"
+    ${lib.getExe' python "python3"} ${./serve-check.py} ${lib.getExe muscriptor} ${tinyModel}/tiny.safetensors "$TMPDIR/serve"
     touch $out
   ''
