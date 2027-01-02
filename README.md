@@ -52,6 +52,7 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
 | `hadolint` | modified | 2.20.0 | Smarter Dockerfile linter that helps build best practice Docker images | GPL-3.0-only |
 | `muscriptor` | custom | 0.4.0 | Music transcription to MIDI and sheet music using a transformer language model | MIT |
 | `php85` | modified | 8.5.14 | HTML-embedded scripting language | PHP-3.01 |
+| `php86` | modified | 8.6.1 | HTML-embedded scripting language | PHP-3.01 |
 | `serum2` | custom | 2.1.5-beta-2026-10-31 (manual) | Xfer Serum 2 wavetable synthesizer (VST3, Linux beta) | unfree |
 | `toneboosters-archive` | custom | 2.1.8 | ToneBoosters Archive - collection of 17 professional audio plugins (VST2, VST3, standalone) | unfree |
 <!-- packages:end -->

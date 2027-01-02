@@ -78,6 +78,17 @@ rule says so.
   Do not write `${pkg}/bin/name`. Manual: `doc/build-helpers/trivial-build-helpers.chapter.md` (`lib.getExe'`);
   `lib/meta.nix` of the nixpkgs source (`getExe`, `getExe'`).
 
+## Packages of one base
+
+- Packages that share a base share it. The common part stands once in `lib/<program>.nix`, and each package holds only
+  its `version.json` and the deviations its own release needs, passed as arguments. `pkgs/php85` and `pkgs/php86` show
+  the pattern: `lib/php.nix` builds both lines, and each package names its `version.json` and its own deviation.
+- A build that nixpkgs has is called with `callPackage (path + "/...")`, not copied.
+- A deviation goes into the shared file only when every package of the base needs it. A deviation that one release
+  needs is passed by that package. Each deviation states why it is needed, and a test shows the effect.
+- A deviation is removed when nixpkgs has fixed it. The test of the package shows whether it is still needed.
+- A helper is written only when two packages use it.
+
 ## Comments
 
 - A comment explains a decision: why a value is what it is, or what the upstream build does that the packaging copies.
