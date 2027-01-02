@@ -1,7 +1,7 @@
 # Add nats-server
 
 Agent profile: claude-haiku
-Status: queued
+Status: running
 
 ## 1. Goal and non-goals
 
