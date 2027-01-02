@@ -112,7 +112,7 @@ source); `uv` or `uvx` at build or run time; the Docker image; a second torch.
 
 ## Verification
 
-The acceptance criteria 1 to 8 with their commands; plus `git grep -nE 'headfirst|forgejo|customer'` returns nothing.
+The acceptance criteria 1 to 8 with their commands; plus a search with the orchestrator's word list (not stored here) returns nothing.
 
 ## Risks and rollback
 
@@ -134,7 +134,7 @@ The acceptance criteria 1 to 8 with their commands; plus `git grep -nE 'headfirs
     `VITE_GA_MEASUREMENT_ID` disables gtag), `muscriptor/main.py` (`serve` at line 537: `--host` default 127.0.0.1,
     port 8222, always calls `_load_model`), `muscriptor/utils/sheets.py` (`find_musescore`: `MUSCRIPTOR_MUSESCORE`,
     then PATH, then the macOS and AppImage locations; MuseScore 4+ required), `muscriptor/utils/download.py` (model
-    weights from Hugging Face, cache under `~/.cache/muscriptor`).
+    weights from Hugging Face, cache under `the user cache directory of muscriptor`).
   - Locked versions in `uv.lock` against the nixpkgs lock: torch 2.13.0 (nixpkgs 2.15.0), fastapi 0.141.1 (bound
     >=0.136.3; nixpkgs 0.162.0), uvicorn 0.52.1 (bound >=0.48.0; nixpkgs 0.54.0), huggingface-hub 1.26.0 (bound
     >=0.13; nixpkgs 2.8.0, a major version apart: the code uses `huggingface_hub.errors` and `hf_hub_download`,

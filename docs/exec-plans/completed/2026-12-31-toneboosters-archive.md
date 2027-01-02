@@ -1,11 +1,11 @@
-# Move toneboosters-archive from nixified/nix-packages into this repository
+# Move toneboosters-archive from the old package repository into this repository
 
 Agent profile: claude-haiku
 Status: review
 
 ## 1. Goal and non-goals
 
-Owner, 2026-12-31: "Dann kannst du anfangen das Musik-Zeug aus nixified-nix-packages in meine NUR-Packages-Repo zu
+Owner, 2026-12-31: "Dann kannst du anfangen das Musik-Zeug aus dem alten Paket-Repository in meine NUR-Packages-Repo zu
 übernehmen, aber nach dem neuen Muster bitte. Immer mit der version.json. Sollte klar sein." Then: "Das sind 4 Agenten und
 4 PRs [...] Außerdem kannst du gleich schauen, ob es neuere Versionen gibt bei der Gelegenheit." And on the repository:
 "die Scripts [...] nur den Aufbau, aber mit eigenem, besserem Code" (spelling corrected).
@@ -16,15 +16,15 @@ registered in `default.nix` and `overlays/default.nix`, tests through `passthru.
 (`feat/toneboosters-archive`), one pull request. The other three music packages are separate branches with their own agents.
 
 Acceptance criteria: the package builds here; its output has the same file list and identical plugin or program
-binaries as the nix-packages build of the same version; its tests are carried over and green; `version.json` is read by
+binaries as the old package repository build of the same version; its tests are carried over and green; `version.json` is read by
 the package and read and written by the updater; the updater reports it current.
 
-Non-goals: the other music packages; removing it from nixified/nix-packages; switching lunitrixx/nix-config to this
+Non-goals: the other music packages; removing it from the old package repository; switching lunitrixx/nix-config to this
 overlay (follow-up plans).
 
 ## 2. Current state (2026-12-31, measured by the orchestrator)
 
-- Source: the nix-packages repository (private checkout of the orchestrator, see below) at `952b6c9`, path
+- Source: the old package repository repository (private checkout of the orchestrator, see below) at `952b6c9`, path
   `pkgs/by-name/to/toneboosters-archive/`; version there: 2.1.8.
 - Newest upstream: 2.1.8 (changelog page, measured 2026-12-31: no newer archive).
 - Tests to carry over: the smoke check of `modules/flake/checks/smoke-tests.nix` (entry `toneboosters-archive`).
@@ -32,7 +32,7 @@ overlay (follow-up plans).
 Facts shared by all four packages:
  (2026-12-31, measured by the orchestrator)
 
-- Source repository: the nix-packages repository of the orchestrator's private host, at `952b6c9` (2026-12-31); its
+- Source repository: the old package repository repository of the orchestrator's private host, at `952b6c9` (2026-12-31); its
   checkout path is not recorded here (public repository). Packages under `pkgs/by-name/<xx>/<name>/package.nix`:
   - `au/audiogridder/` with `package.nix`, `cpuinfo-linux-sleep.patch`, `prepare-before-plugins.patch`;
   - `bi/bitwig-studio6/package.nix` (vendored from nixpkgs 6.0.6, bumped to 6.1.10);
@@ -53,12 +53,12 @@ Facts shared by all four packages:
   type `github-release` (`owner`, `repo`, `tagPrefix`, `hash`); `bitwig-agent` adds an `extension` asset. The updater is
   `scripts/updater/index.py` with tests in `scripts/updater/test_index.py`.
 - Consumers: lunitrixx/nix-config uses `pkgs.audiogridder`, `pkgs.serum2`, `pkgs.toneboosters-archive` and
-  `pkgs.bitwig-studio6` through the nix-packages overlay (`modules/home/audio-plugins`, `modules/home/bitwig`).
+  `pkgs.bitwig-studio6` through the old package repository overlay (`modules/home/audio-plugins`, `modules/home/bitwig`).
 
 
 ## 3. Research
 
-Read the package, its patches, tests and its `upstreams.toml` entry in nix-packages, and `pkgs/muscriptor` and
+Read the package, its patches, tests and its `upstreams.toml` entry in the old package repository, and `pkgs/muscriptor` and
 `pkgs/bitwig-agent` here for the pattern. Copy the build logic and every comment that records a decision; write the
 version and source handling anew around `version.json`. The scripts of this repository are its own code: extend them
 in their style with tests, never paste code from elsewhere.
@@ -84,7 +84,7 @@ Updater: Add the source type `page-regex` to `scripts/updater` (fields `url`, `r
 
 1. Research; findings with file references in the progress log.
 2. Updater change with tests: `python3 -m unittest discover -s scripts/updater` green.
-3. Package and tests: `nix build .#toneboosters-archive -L`; compare with the nix-packages build (`diff` of the file lists, `cmp` of the
+3. Package and tests: `nix build .#toneboosters-archive -L`; compare with the old package repository build (`diff` of the file lists, `cmp` of the
    binaries); `nix build .#checks.x86_64-linux.<test>` green.
 4. `nix fmt` (if the formatter branch has landed on main, after merging origin/main), `nix flake check -L` and the NUR
    evaluation command of `.github/workflows/build.yml`, all green.
@@ -94,7 +94,7 @@ Updater: Add the source type `page-regex` to `scripts/updater` (fields `url`, `r
 
 ## 7. Verification
 
-- `nix build .#toneboosters-archive` and its tests green; comparison with nix-packages recorded.
+- `nix build .#toneboosters-archive` and its tests green; comparison with the old package repository recorded.
 - `nix flake check -L` and the NUR evaluation green.
 - Updater dry run reports `toneboosters-archive` current (or manual for serum2).
 
@@ -107,7 +107,7 @@ Revert the merge; nothing consumes the package from here until the nix-config pl
 - 2026-12-31: plan written by the orchestrator. Merge position 1 of 4 (toneboosters-archive, audiogridder,
   bitwig-studio6, serum2), after PR #5, `fix/bitwig-agent-root-builder` and `feat/editorconfig-formatter`.
 - 2026-12-31, step 1, research (measured by the agent):
-  - nix-packages at `952b6c9`: `package.nix` (`fetchurl` with `curlOptsList` user agent), smoke entry in
+  - old package repository at `952b6c9`: `package.nix` (`fetchurl` with `curlOptsList` user agent), smoke entry in
     `modules/flake/checks/smoke-tests.nix` (ldd over `lib/vst/*.so` and `lib/vst3/*.vst3`), `pkgs/upstreams.toml`
     page regex on the changelog. Version there 2.1.8.
   - Changelog `https://www.toneboosters.com/changelog.html`: the only archive it names is `TB_Archive_v2.1.8`; newest
@@ -117,16 +117,16 @@ Revert the merge; nothing consumes the package from here until the nix-config pl
     is data in `version.json` (`source.userAgent`), and the updater downloads the archive itself: `nix store
     prefetch-file` cannot send headers.
   - Archive `TB_Archive_v2.1.8_linux.tar.gz`: 255,301,877 bytes, SRI `sha256-aJ9itDLr...sZg=` (computed by the agent,
-    equal to the nix-packages hash). Contents: 17 VST2 `.so`, 17 VST3 bundles, 17 programs in `app/`, `readme.txt`
-    (not installed, as in nix-packages).
+    equal to the old package repository hash). Contents: 17 VST2 `.so`, 17 VST3 bundles, 17 programs in `app/`, `readme.txt`
+    (not installed, as in old package repository).
   - nixpkgs of `flake.lock` (rev `0a961f2`): `hasAttr "toneboosters-archive"` is false, so `packageType = "custom"`.
-  - Unfree: without configuration the build stops with nixpkgs' unfree error (seen with the nix-packages reference).
+  - Unfree: without configuration the build stops with nixpkgs' unfree error (seen with the old package repository reference).
     Rejected: global `allowUnfree = true` (it reaches every package of the flake's `pkgs`). Chosen:
     `nixpkgs-config.nix` with `allowUnfreePredicate` that names `toneboosters-archive` by `pname`; used by `flake.nix`
     (`pkgsFor`), `default.nix` and `ci.nix`. The NUR evaluation uses its own `pkgs` and needs no configuration
     (exit 0). The README tells consumers to allow the package by name.
   - Licence: `lib.licenses.unfree` with `sourceProvenance = [ lib.sourceTypes.binaryNativeCode ]`, as in
-    nix-packages.
+    old package repository.
   - Rejected: a `builtins.fetchurl` for the hash (forbidden by AGENTS.md); a release tag source (the vendor has none).
 - 2026-12-31, packaging rules of the owner, applied to this package (read in the locked nixpkgs manual, `doc/`):
   - `stdenv.mkDerivation (finalAttrs: ...)`, `passthru.finalPackage` for the test: `stdenv/attributes.md`, section
@@ -152,7 +152,7 @@ Revert the merge; nothing consumes the package from here until the nix-config pl
   version, hash, and an unchanged version). Live: `python3 scripts/updater/index.py --check` prints
   `toneboosters-archive: 2.1.8 is current`, and `bitwig-agent`, `muscriptor` current; exit 0.
 - 2026-12-31, step 3, package: `nix build .#toneboosters-archive` builds (auto-patchelf: 0 unsatisfied dependencies).
-  Comparison with nix-packages: the reference is the nix-packages `package.nix` built with the same nixpkgs lock and
+  Comparison with old package repository: the reference is the old package repository `package.nix` built with the same nixpkgs lock and
   `allowUnfree` (store path `1wx42vmj...`, before `strictDeps` was set). The output of this repository has a different
   store path after `strictDeps` (`w130wc3v...`), because the derivation changed. Content compared with `diff -r`: no
   difference in content, modes or links; the listing of paths, modes and sizes has the same MD5. The file list has
