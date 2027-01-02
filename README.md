@@ -50,9 +50,11 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
 | `bitwig-agent` | custom | 0.10.3 | Independent community CLI and MCP bridge for Bitwig Studio, with its controller extension | MIT AND Apache-2.0 |
 | `bitwig-studio6` | modified | 6.1.10 | Digital audio workstation | unfree |
 | `crowdsec` | modified | 1.8.3 | Free, open-source and collaborative IPS | MIT |
+| `fontbase` | custom | 2026.7.4 | Font management and productivity tool | unfree |
 | `hadolint` | modified | 2.20.0 | Smarter Dockerfile linter that helps build best practice Docker images | GPL-3.0-only |
 | `mimir` | modified | 3.2.8 | Grafana Mimir provides horizontally scalable, highly available, multi-tenant, long-term storage for Prometheus. | AGPL-3.0-only |
 | `muscriptor` | custom | 0.4.0 | Music transcription to MIDI and sheet music using a transformer language model | MIT |
+| `nats-server` | modified | 2.15.4 | High-Performance server for NATS | Apache-2.0 |
 | `php85` | modified | 8.5.14 | HTML-embedded scripting language | PHP-3.01 |
 | `php86` | modified | 8.6.1 | HTML-embedded scripting language | PHP-3.01 |
 | `redis` | modified | 8.12.2 | Open source, advanced key-value store | AGPL-3.0-only |
