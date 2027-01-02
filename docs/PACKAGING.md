@@ -36,6 +36,22 @@ rule says so.
   No import from derivation: the NUR evaluation runs in restricted mode. Manual:
   `doc/build-helpers/fetchers.chapter.md` (fetchers are fixed-output derivations); `doc/languages-frameworks/javascript.section.md`
   (`fetchPnpmDeps`, `pnpmConfigHook`, `pnpmBuildHook`).
+- The fields of `version.json` that `scripts/updater` keeps current:
+  - `source.line`, for example `"1.30"`: the `github-release` source follows only the releases of that line. `1.3`
+    does not take `1.30.x`. Drafts and pre-releases are skipped unless `includePrereleases` is set. The release list is
+    read up to five pages of 100, so a line that has fallen outside the newest 500 releases is an error, not a guess.
+  - `source.platforms`: one entry per Nix system, `{ "asset": "name-{version}-....tar.gz", "hash": "sha256-..." }`. The
+    asset name is a template with `{version}`; each hash is checked against the release's checksum manifest. A
+    package with `platforms` has no `source.hash`, and it does not also name `source.asset`. All hashes are written
+    together or not at all.
+  - `dependencyHashes`: an object from the attribute path of a sub-derivation to its hash, for example
+    `{ "goModules": "sha256-..." }` for `vendorHash` or `{ "web.npmDeps": "sha256-..." }` for `npmDepsHash`. The
+    empty path is the package itself. The package reads its own entry, for example
+    `(lib.importJSON ./version.json).dependencyHashes.goModules`. The updater writes a fake hash, builds the attribute
+    and reads the real one from Nix's error, path after path. `pnpmDepsHash` is the same mechanism for the path `web`,
+    written as its own field.
+  - If any of these hashes cannot be read, `version.json` is written back as it was and the package is reported as
+    failed.
 
 ## Meta
 

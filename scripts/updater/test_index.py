@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -97,6 +98,320 @@ class LatestTag(unittest.TestCase):
         with self.releases([{"tag_name": "v1", "draft": True}]):
             with self.assertRaises(ValueError):
                 index.latest_tag("o", "r", include_prereleases=True)
+
+
+def release(tag, draft=False, prerelease=False):
+    return {"tag_name": tag, "draft": draft, "prerelease": prerelease}
+
+
+class ReleaseLine(unittest.TestCase):
+    """A line such as 1.30 follows only the releases 1.30.x, and 1.3 never takes 1.30.x."""
+
+    def pages(self, *bodies):
+        return mock.patch.object(
+            index.urllib.request,
+            "urlopen",
+            side_effect=[io.BytesIO(json.dumps(body).encode()) for body in bodies],
+        )
+
+    def test_takes_the_newest_release_of_the_line(self):
+        with self.pages([release("v1.30.2"), release("v1.31.0"), release("v1.30.10"), release("v1.30.9")]):
+            self.assertEqual(index.line_tag("o", "r", "v", "1.30"), "v1.30.10")
+
+    def test_short_line_does_not_match_a_longer_one(self):
+        body = [release("v1.30.2"), release("v1.3.9")]
+        with self.pages(body):
+            self.assertEqual(index.line_tag("o", "r", "v", "1.3"), "v1.3.9")
+        with self.pages(body):
+            self.assertEqual(index.line_tag("o", "r", "v", "1.30"), "v1.30.2")
+
+    def test_draft_is_ignored(self):
+        with self.pages([release("v1.30.9", draft=True), release("v1.30.2")]):
+            self.assertEqual(index.line_tag("o", "r", "v", "1.30"), "v1.30.2")
+
+    def test_prerelease_is_ignored_unless_included(self):
+        body = [release("v1.30.9", prerelease=True), release("v1.30.2")]
+        with self.pages(body):
+            self.assertEqual(index.line_tag("o", "r", "v", "1.30"), "v1.30.2")
+        with self.pages(body):
+            self.assertEqual(index.line_tag("o", "r", "v", "1.30", include_prereleases=True), "v1.30.9")
+
+    def test_reads_the_second_page_when_the_first_is_full(self):
+        first = [release(f"v2.{n}.0") for n in range(index.RELEASES_PER_PAGE)]
+        with self.pages(first, [release("v1.30.4")]) as urlopen:
+            self.assertEqual(index.line_tag("o", "r", "v", "1.30"), "v1.30.4")
+        self.assertIn("per_page=100&page=2", urlopen.call_args.args[0].full_url)
+
+    def test_stops_after_the_last_page_and_names_it(self):
+        full = [release(f"v2.{n}.0") for n in range(index.RELEASES_PER_PAGE)]
+        with mock.patch.object(
+            index.urllib.request, "urlopen", side_effect=lambda *a, **k: io.BytesIO(json.dumps(full).encode())
+        ) as urlopen:
+            with self.assertRaises(ValueError):
+                index.line_tag("o", "r", "v", "1.30")
+        self.assertEqual(urlopen.call_count, index.MAX_RELEASE_PAGES)
+
+    def test_no_release_on_the_line_is_rejected(self):
+        with self.pages([release("v2.0.0"), release("v1.3.9")]):
+            with self.assertRaises(ValueError):
+                index.line_tag("o", "r", "v", "1.30")
+
+    def test_other_tags_are_skipped_not_fatal(self):
+        with self.pages([release("nightly"), release("v1.30.2"), release("vNext")]):
+            self.assertEqual(index.line_tag("o", "r", "v", "1.30"), "v1.30.2")
+
+    def test_line_must_be_numbers(self):
+        with self.pages([release("v1.30.2")]):
+            with self.assertRaises(ValueError):
+                index.line_tag("o", "r", "v", "1.x")
+
+    def test_update_moves_to_the_newest_release_of_the_line(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        pkg = Path(tmp.name) / "pkgs" / "demo"
+        pkg.mkdir(parents=True)
+        data = {
+            "version": "1.30.2",
+            "source": {
+                "type": "github-release",
+                "owner": "o",
+                "repo": "r",
+                "tagPrefix": "v",
+                "line": "1.30",
+                "hash": "sha256-old=",
+            },
+        }
+        (pkg / "version.json").write_text(json.dumps(data))
+        patcher = mock.patch.object(index, "PKGS", Path(tmp.name) / "pkgs")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        with (
+            mock.patch.object(index, "line_tag", return_value="v1.30.4") as line,
+            mock.patch.object(index, "latest_tag") as latest,
+            mock.patch.object(index, "prefetch_hash", return_value="sha256-new="),
+        ):
+            index.update("demo", check_only=False)
+        line.assert_called_once_with("o", "r", "v", "1.30", False)
+        latest.assert_not_called()
+        written = index.load("demo")
+        self.assertEqual(written["version"], "1.30.4")
+        self.assertEqual(written["source"]["hash"], "sha256-new=")
+
+
+class DependencyHash(unittest.TestCase):
+    """A hash a sub-derivation of the package reports: the build fails with the real one in its error."""
+
+    STDERR = "error: hash mismatch\n         specified: sha256-AAAA=\n            got:    sha256-vCs+HvxbNKkNvufZDkBqKwj49AMQGi0evr75cUKpUfk=\n"
+
+    def run_build(self, returncode, stderr=""):
+        return mock.patch.object(
+            index.subprocess,
+            "run",
+            return_value=subprocess_result(returncode, stderr),
+        )
+
+    def test_reads_the_hash_of_the_named_sub_derivation(self):
+        with self.run_build(1, self.STDERR) as run:
+            self.assertEqual(
+                index.dependency_hash("demo", "goModules"), "sha256-vCs+HvxbNKkNvufZDkBqKwj49AMQGi0evr75cUKpUfk="
+            )
+        self.assertIn(
+            "(builtins.getFlake (toString ./.)).packages.${builtins.currentSystem}.demo.goModules",
+            run.call_args.args[0][-1],
+        )
+
+    def test_empty_path_builds_the_package_itself(self):
+        with self.run_build(1, self.STDERR) as run:
+            index.dependency_hash("demo", "")
+        expression = run.call_args.args[0][-1]
+        self.assertTrue(expression.endswith("packages.${builtins.currentSystem}.demo"))
+
+    def test_nested_path_is_built_as_an_attribute_path(self):
+        with self.run_build(1, self.STDERR) as run:
+            index.dependency_hash("demo", "web.npmDeps")
+        self.assertTrue(run.call_args.args[0][-1].endswith("demo.web.npmDeps"))
+
+    def test_path_that_is_not_an_attribute_name_is_rejected_before_building(self):
+        with self.run_build(1, self.STDERR) as run:
+            with self.assertRaises(ValueError):
+                index.dependency_hash("demo", "x}; evil")
+        run.assert_not_called()
+
+    def test_build_that_succeeds_with_the_fake_hash_is_rejected(self):
+        with self.run_build(0):
+            with self.assertRaises(RuntimeError):
+                index.dependency_hash("demo", "goModules")
+
+    def test_build_without_a_hash_in_its_error_is_rejected(self):
+        with self.run_build(1, "error: builder failed to compile"):
+            with self.assertRaises(RuntimeError):
+                index.dependency_hash("demo", "goModules")
+
+    def test_pnpm_hash_is_the_web_sub_derivation(self):
+        with mock.patch.object(index, "dependency_hash", return_value="sha256-p=") as dependency:
+            self.assertEqual(index.pnpm_deps_hash("demo"), "sha256-p=")
+        dependency.assert_called_once_with("demo", "web")
+
+
+def subprocess_result(returncode, stderr=""):
+    return subprocess.CompletedProcess(args=[], returncode=returncode, stdout="", stderr=stderr)
+
+
+class UpdateDependencyHashes(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        pkg = Path(self.tmp.name) / "pkgs" / "demo"
+        pkg.mkdir(parents=True)
+        self.data = {
+            "version": "1.0.0",
+            "source": {
+                "type": "github-release",
+                "owner": "o",
+                "repo": "r",
+                "tagPrefix": "v",
+                "hash": "sha256-old=",
+            },
+            "dependencyHashes": {"goModules": "sha256-oldgo=", "web.npmDeps": "sha256-oldnpm="},
+        }
+        self.file = pkg / "version.json"
+        self.file.write_text(json.dumps(self.data, indent=2) + "\n")
+        patcher = mock.patch.object(index, "PKGS", Path(self.tmp.name) / "pkgs")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def update(self, side_effect):
+        with (
+            mock.patch.object(index, "latest_tag", return_value="v1.1.0"),
+            mock.patch.object(index, "prefetch_hash", return_value="sha256-src="),
+            mock.patch.object(index, "dependency_hash", side_effect=side_effect) as dependency,
+        ):
+            index.update("demo", check_only=False)
+        return dependency
+
+    def test_each_path_gets_the_real_hash_and_the_fake_one_is_written_first(self):
+        seen = []
+
+        def build(name, path):
+            # The build reads version.json from disk, so the fake hash must already be there.
+            seen.append((path, index.load("demo")["dependencyHashes"][path]))
+            return f"sha256-new-{path}="
+
+        dependency = self.update(build)
+        self.assertEqual(
+            [call.args for call in dependency.call_args_list], [("demo", "goModules"), ("demo", "web.npmDeps")]
+        )
+        self.assertEqual(seen, [("goModules", index.FAKE_HASH), ("web.npmDeps", index.FAKE_HASH)])
+        written = index.load("demo")
+        self.assertEqual(written["version"], "1.1.0")
+        self.assertEqual(
+            written["dependencyHashes"],
+            {"goModules": "sha256-new-goModules=", "web.npmDeps": "sha256-new-web.npmDeps="},
+        )
+
+    def test_failed_read_writes_the_file_back_as_it_was(self):
+        original = self.file.read_text()
+
+        def build(name, path):
+            if path == "web.npmDeps":
+                raise RuntimeError("no hash in nix output")
+            return "sha256-new="
+
+        with self.assertRaises(RuntimeError):
+            self.update(build)
+        self.assertEqual(self.file.read_text(), original)
+
+    def test_package_without_dependency_hashes_is_not_built(self):
+        del self.data["dependencyHashes"]
+        self.file.write_text(json.dumps(self.data) + "\n")
+        dependency = self.update(RuntimeError("must not run"))
+        dependency.assert_not_called()
+        self.assertEqual(index.load("demo")["version"], "1.1.0")
+
+
+class UpdatePlatforms(unittest.TestCase):
+    """One release asset per Nix system: every hash is read, and all are written or none is."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        pkg = Path(self.tmp.name) / "pkgs" / "demo"
+        pkg.mkdir(parents=True)
+        self.data = {
+            "version": "1.0.0",
+            "source": {
+                "type": "github-release",
+                "owner": "o",
+                "repo": "r",
+                "tagPrefix": "v",
+                "checksums": "SHA256SUMS",
+                "platforms": {
+                    "x86_64-linux": {"asset": "demo-{version}-linux-amd64.tar.gz", "hash": "sha256-old1="},
+                    "aarch64-linux": {"asset": "demo-{version}-linux-arm64.tar.gz", "hash": "sha256-old2="},
+                },
+            },
+        }
+        self.file = pkg / "version.json"
+        self.file.write_text(json.dumps(self.data, indent=2) + "\n")
+        patcher = mock.patch.object(index, "PKGS", Path(self.tmp.name) / "pkgs")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_each_platform_gets_the_hash_of_its_own_asset(self):
+        with (
+            mock.patch.object(index, "latest_tag", return_value="v1.1.0"),
+            mock.patch.object(index, "release_asset_hash", side_effect=["sha256-amd=", "sha256-arm="]) as asset,
+        ):
+            self.assertFalse(index.update("demo", check_only=False))
+        self.assertEqual(
+            [call.args for call in asset.call_args_list],
+            [
+                ("o", "r", "v1.1.0", "demo-1.1.0-linux-amd64.tar.gz", "SHA256SUMS"),
+                ("o", "r", "v1.1.0", "demo-1.1.0-linux-arm64.tar.gz", "SHA256SUMS"),
+            ],
+        )
+        written = index.load("demo")
+        self.assertEqual(written["version"], "1.1.0")
+        self.assertEqual(
+            written["source"]["platforms"],
+            {
+                "x86_64-linux": {"asset": "demo-{version}-linux-amd64.tar.gz", "hash": "sha256-amd="},
+                "aarch64-linux": {"asset": "demo-{version}-linux-arm64.tar.gz", "hash": "sha256-arm="},
+            },
+        )
+        self.assertNotIn("hash", written["source"])
+
+    def test_failed_second_download_writes_nothing(self):
+        original = self.file.read_text()
+        with (
+            mock.patch.object(index, "latest_tag", return_value="v1.1.0"),
+            mock.patch.object(
+                index, "release_asset_hash", side_effect=["sha256-amd=", RuntimeError("does not match SHA256SUMS")]
+            ),
+        ):
+            with self.assertRaises(RuntimeError):
+                index.update("demo", check_only=False)
+        self.assertEqual(self.file.read_text(), original)
+
+    def test_asset_and_platforms_together_are_rejected_before_any_download(self):
+        self.data["source"]["asset"] = "demo-{version}.tar.gz"
+        self.file.write_text(json.dumps(self.data) + "\n")
+        with (
+            mock.patch.object(index, "latest_tag", return_value="v1.1.0"),
+            mock.patch.object(index, "release_asset_hash") as asset,
+        ):
+            with self.assertRaises(ValueError):
+                index.update("demo", check_only=False)
+        asset.assert_not_called()
+
+    def test_check_mode_downloads_nothing(self):
+        with (
+            mock.patch.object(index, "latest_tag", return_value="v1.1.0"),
+            mock.patch.object(index, "release_asset_hash") as asset,
+        ):
+            self.assertFalse(index.update("demo", check_only=True))
+        asset.assert_not_called()
+        self.assertEqual(index.load("demo"), self.data)
 
 
 class UpdateWithExtension(unittest.TestCase):

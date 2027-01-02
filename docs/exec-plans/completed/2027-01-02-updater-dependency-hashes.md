@@ -1,7 +1,7 @@
 # Updater: dependency hashes, platform hashes and release lines
 
 Agent profile: claude-haiku
-Status: running
+Status: review
 
 ## 1. Goal and non-goals
 
@@ -29,6 +29,21 @@ Non-goals: new packages, a change of an existing package, a workflow change. No 
 Read both scripts with their tests, `docs/PACKAGING.md`, and in `.old-package/` the recipes of netbird, crowdsec, xpipe, elasticsearch,
 velociraptor, cipp, forgejo-mcp and timescaledb-toolkit-pg18. They show a hash in the main derivation, one in a sub-derivation, hashes per
 platform, and a toolchain with its own version. Write down in this section which of them the design below covers, and what stays open.
+
+What the recipes need, and what the design covers (checked by reading the recipes, 2027-01-02):
+
+- netbird (`buildGoModule` with `vendorHash`, `fetchPnpmDeps` with its own hash), crowdsec (`vendorHash`), forgejo-mcp (`npmDepsHash`),
+  velociraptor (`npmDepsHash` of its web UI, `vendorHash` of a second derivation): covered by `dependencyHashes`. A hash in a
+  sub-derivation is named by its attribute path, and `vendorHash` is read through the `goModules` path of `buildGoModule`. Whether
+  `goModules` is exposed as an attribute is verified in step 2 with the Go package.
+- xpipe (one portable tarball per architecture, each with its own hash): covered by `source.platforms`. Checked with `gh api` on
+  release 25.4: the tarballs `xpipe-portable-linux-<arch>.tar.gz` exist and the manifest is named `sha256sums.txt` (lowercase), so
+  the source sets `checksums` to that name.
+- Not covered, stays open: elasticsearch (tarballs on artifacts.elastic.co, published with sha512 files, no GitHub release);
+  velociraptor's per-asset digests come from the GitHub API, not from a manifest; forgejo-mcp's tarball comes from the npm registry
+  (sha512, not a GitHub source); cipp (three components, one version each, bumped together); timescaledb-toolkit-pg18 (two
+  different upstream versions in one package, each with `cargoHash`).
+- Not covered by a design decision: a `version.json` that holds several versions. One `source` per package stays the rule.
 
 Rejected alternative: `nix-update`. It edits Nix files, while versions and hashes here stand only in `version.json`, and the scripts of this
 repository use the Python standard library only.
@@ -87,7 +102,36 @@ Tests first in each step; a step is done when its new tests failed before the ch
 ## 9. Progress log
 
 - 2027-01-02: plan written.
+- 2027-01-02, step 1 (`source.line`): ten tests in `ReleaseLine` failed before the change (no `line_tag`). Added `line_tag`,
+  `on_line` (compares numbers, so 1.3 does not take 1.30.x) and `github_json`, which `latest_tag` now shares. 100 releases a page,
+  at most 5 pages. Drafts and pre-releases skipped as specified. Tests green.
+- 2027-01-02, step 2 (`dependencyHashes`): ten tests failed before the change. Added `dependency_hash(name, path)`, which checks the
+  path against an attribute-path pattern; `pnpm_deps_hash` now calls it with `web`, so `pnpmDepsHash` behaves as before. `update()`
+  writes `version.json` back as it was on any failure. Tests green.
+- 2027-01-02, step 3 (`source.platforms`): three tests failed before the change (the check-mode test passed already, since check mode
+  downloads nothing). All hashes are read before any is written. Tests green.
+- 2027-01-02, step 4: `docs/PACKAGING.md` documents the three fields. Section 3 of this plan now states which recipes the design covers.
+  The xpipe claim was checked with `gh api` on release 25.4: the portable tarballs exist per architecture and the manifest is
+  `sha256sums.txt`.
+- 2027-01-02, verification:
+  - `python3 -m unittest discover -s scripts/updater -p 'test_*.py'`: 73 tests OK. `scripts/list`: 5 OK.
+  - `python3 scripts/updater/index.py --check`: the same output as on `main` (five current, serum2 manual, exit 0).
+  - Real run of `dependencyHashes` in a temporary copy in the scratchpad, not committed. Package `demo` is gojq, a Go CLI with real
+    modules, with `vendorHash` read as `dependencyHashes.goModules` by `buildGoModule`. `python3 scripts/updater/index.py demo` moved
+    `0.12.21` to `0.12.22`, wrote the source hash, and read `goModules` from Nix's error (`sha256-sb6FOZ8Yp15d1V/EwpteH0seLZAlRguVX+8DRX+3noI=`).
+    `nix build .#demo` then built the package. The binary prints `gojq 0.12.22` and `gojq '.a | add'` gives `3`.
+  - Failure run in the same copy: `dependencyHashes` named `noSuchAttribute`. The updater reported the package as failed (exit 2), and
+    `version.json` was unchanged.
+  - `nix develop --command treefmt --fail-on-change`: clean, after one formatting pass over `index.py` and `test_index.py`.
+  - `nix flake check`: exit 0, "all checks passed". The log is in the scratchpad.
+  - `nix build` of `checks.x86_64-linux.{formatting,readme-current,scripts-unit-tests}`: all three built.
+  - Not run: a second real run for `dependencyHashes` with a nested path, and for `source.platforms` and `source.line` against live
+    releases. Their behaviour is covered by the unit tests only.
+  - The repository has no changelog directory, so no changelog fragment was written.
+  - No reviewer subagent was available in this session.
 
 ## 10. Open questions
 
-None.
+- For the owner: the recipes listed as "not covered" in section 3 (elasticsearch, velociraptor's per-asset digests, forgejo-mcp's npm
+  tarball, cipp, timescaledb-toolkit-pg18) need their own design. Should they be planned next, or does the owner want to keep them
+  on manual sources? Not blocking this work.
