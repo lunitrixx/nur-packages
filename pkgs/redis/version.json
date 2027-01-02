@@ -1,0 +1,10 @@
+{
+  "version": "8.12.2",
+  "source": {
+    "type": "github-release",
+    "owner": "redis",
+    "repo": "redis",
+    "tagPrefix": "",
+    "hash": "sha256-pupkEdvjD+8FUd/D+2c4YHqq2+T/Ks6I+ojDP093t8I="
+  }
+}
