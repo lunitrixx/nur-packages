@@ -1,0 +1,13 @@
+{
+  "version": "1.8.3",
+  "source": {
+    "type": "github-release",
+    "owner": "crowdsecurity",
+    "repo": "crowdsec",
+    "tagPrefix": "v",
+    "hash": "sha256-4x6rkZ+1RR2/vWj90I6TmYlKQYY85tbJvkw9K78ACo0="
+  },
+  "dependencyHashes": {
+    "goModules": "sha256-YCRb8GsjOICEDjC2S+o5mF+PMdLiW02kp8L0HsHoVaw="
+  }
+}
