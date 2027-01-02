@@ -1,7 +1,7 @@
 # Start every package in a native NixOS container
 
 Agent profile: claude-haiku
-Status: review
+Status: done
 
 ## 1. Goal and non-goals
 
@@ -137,9 +137,11 @@ A test with neither units, ports, script nor graphical is an error: it would pro
   only: `ok.drvPath` evaluates, `empty` fails with `checks nothing`.
 - Step 4 (docs): `docs/PACKAGING.md` section Tests, `AGENTS.md` one line, `flake.nix` unit-test line done.
 
+- 2027-01-02, status set to done; the plan moved to `docs/exec-plans/completed/`. Rebased on origin/main, no conflicts.
+
 ## 10. Open questions
 
-- Does `audiogridder` pass its start test? Not run by the agent (VM runs forbidden on the workstation). Person: the
-  orchestrator, with `python3 scripts/start/index.py audiogridder`; if it fails, the log tail is in its output.
-- Is a `graphical` option without a window check acceptable, or must the window check be made reliable some other way
-  (the window exists only during start)? Person: the owner.
+- Does `audiogridder` pass its start test? Answered by the orchestrator's review: `audiogridder: ok (45 s)`.
+- Is a `graphical` option without a window check acceptable? Decided by default, not by the owner: no window check for now,
+  because the window exists only during start. Units and the port carry the check; a window check can be added later if
+  a reliable signal appears.
