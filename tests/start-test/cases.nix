@@ -4,7 +4,8 @@
 # The case `ok` must build; `exits`, `restarts` and `noport` must fail with the message named in
 # docs/exec-plans/active/2027-01-02-start-test.md; `empty` must fail at evaluation.
 {
-  pkgs ? (builtins.getFlake (toString ../..)).legacyPackages.${builtins.currentSystem},
+  # The locked nixpkgs of this repository: legacyPackages of the flake holds only the packages of this repository.
+  pkgs ? (builtins.getFlake (toString ../..)).inputs.nixpkgs.legacyPackages.${builtins.currentSystem},
 }:
 let
   startTest = pkgs.callPackage ../../lib/start-test.nix;

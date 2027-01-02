@@ -129,6 +129,12 @@ A test with neither units, ports, script nor graphical is an error: it would pro
   loaded) exists only while the server starts, so a window check after the units were stable would usually find nothing.
 - Not run: `nix flake check` (it starts the existing VM tests, which the orchestrator forbade), `--all`, `audiogridder`.
   Run by me: `scripts-unit-tests`, `formatting`, `readme-current` checks (no VM).
+- 2027-01-02, review by the orchestrator (VM runs on its side, not mine): the five cases behave as above, with a different
+  number in the `restarts` message (`NRestarts 14 became 22`); `audiogridder: ok (45 s)`; `muscriptor: ok`; `--all` ok;
+  `nix flake check` exit 0; no leftovers on the host.
+- 2027-01-02, fix from the review: the default `pkgs` of `tests/start-test/cases.nix` is now the nixpkgs input of the flake,
+  not its `legacyPackages` (which hold only this repository's packages and have no `callPackage`). Checked by evaluation
+  only: `ok.drvPath` evaluates, `empty` fails with `checks nothing`.
 - Step 4 (docs): `docs/PACKAGING.md` section Tests, `AGENTS.md` one line, `flake.nix` unit-test line done.
 
 ## 10. Open questions
