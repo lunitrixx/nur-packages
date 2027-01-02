@@ -29,6 +29,9 @@ Map of this repository for AI coding agents. Keep this file short.
 - Dependencies come from nixpkgs where nixpkgs has them; never vendor a second copy.
 - Change dependencies only through the tool that owns the lock file. Every lock file is committed.
 - Never commit to `main`; branches `feat/<topic>` or `fix/<topic>`; pull requests are squash-merged.
+- Delete a branch at once when its pull request is merged or closed: on the forge (`fj pr merge ... -d`, `gh pr merge --delete-branch`
+  or the checkbox in the merge dialog) and locally (`git branch -d <branch>`, `git fetch --prune`). A branch whose plan or work was
+  replaced goes in the same session as its replacement. Only `main`, `backup/main-<date>` and open bot branches stay.
 - Never bypass git hooks.
 - English only in code, comments, commits and pull requests. No em or en dashes, no emojis.
 - Comments explain why, never what.

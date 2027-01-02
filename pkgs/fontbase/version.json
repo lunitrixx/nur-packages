@@ -1,0 +1,11 @@
+{
+  "version": "2026.7.4",
+  "source": {
+    "type": "page-regex",
+    "url": "https://releases.fontba.se/linux/latest-linux.yml",
+    "regex": "version: (\\d+\\.\\d+\\.\\d+)",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "urlTemplate": "https://releases.fontba.se/linux/FontBase-{version}.AppImage",
+    "hash": "sha256-JpVi0qfvVcwQFIPDWAIN9eTVaEDMaPSfb5E4wMZxN0o="
+  }
+}

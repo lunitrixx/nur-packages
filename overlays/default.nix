@@ -3,6 +3,7 @@ final: _prev: {
   bitwig-agent = final.callPackage ../pkgs/bitwig-agent { };
   bitwig-studio6 = final.callPackage ../pkgs/bitwig-studio6 { };
   crowdsec = final.callPackage ../pkgs/crowdsec { };
+  fontbase = final.callPackage ../pkgs/fontbase { };
   hadolint = final.callPackage ../pkgs/hadolint { };
   muscriptor = final.callPackage ../pkgs/muscriptor { };
   nats-server = final.callPackage ../pkgs/nats-server { };
