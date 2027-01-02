@@ -9,6 +9,7 @@
   muscriptor = pkgs.callPackage ./pkgs/muscriptor { };
   php85 = pkgs.callPackage ./pkgs/php85 { };
   php86 = pkgs.callPackage ./pkgs/php86 { };
+  redis = pkgs.callPackage ./pkgs/redis { };
   serum2 = pkgs.callPackage ./pkgs/serum2 { };
   toneboosters-archive = pkgs.callPackage ./pkgs/toneboosters-archive { };
 }
