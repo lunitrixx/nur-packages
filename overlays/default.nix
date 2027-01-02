@@ -5,6 +5,7 @@ final: _prev: {
   crowdsec = final.callPackage ../pkgs/crowdsec { };
   hadolint = final.callPackage ../pkgs/hadolint { };
   muscriptor = final.callPackage ../pkgs/muscriptor { };
+  nats-server = final.callPackage ../pkgs/nats-server { };
   php85 = final.callPackage ../pkgs/php85 { };
   php86 = final.callPackage ../pkgs/php86 { };
   redis = final.callPackage ../pkgs/redis { };

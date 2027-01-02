@@ -52,6 +52,7 @@ nix run github:lunitrixx/nur-packages#muscriptor -- --help
 | `crowdsec` | modified | 1.8.3 | Free, open-source and collaborative IPS | MIT |
 | `hadolint` | modified | 2.20.0 | Smarter Dockerfile linter that helps build best practice Docker images | GPL-3.0-only |
 | `muscriptor` | custom | 0.4.0 | Music transcription to MIDI and sheet music using a transformer language model | MIT |
+| `nats-server` | modified | 2.15.4 | High-Performance server for NATS | Apache-2.0 |
 | `php85` | modified | 8.5.14 | HTML-embedded scripting language | PHP-3.01 |
 | `php86` | modified | 8.6.1 | HTML-embedded scripting language | PHP-3.01 |
 | `redis` | modified | 8.12.2 | Open source, advanced key-value store | AGPL-3.0-only |

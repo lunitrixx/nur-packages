@@ -8,6 +8,7 @@
   crowdsec = pkgs.callPackage ./pkgs/crowdsec { };
   hadolint = pkgs.callPackage ./pkgs/hadolint { };
   muscriptor = pkgs.callPackage ./pkgs/muscriptor { };
+  nats-server = pkgs.callPackage ./pkgs/nats-server { };
   php85 = pkgs.callPackage ./pkgs/php85 { };
   php86 = pkgs.callPackage ./pkgs/php86 { };
   redis = pkgs.callPackage ./pkgs/redis { };
