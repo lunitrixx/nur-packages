@@ -1,7 +1,7 @@
 # Updater: dependency hashes, platform hashes and release lines
 
 Agent profile: claude-haiku
-Status: review
+Status: done
 
 ## 1. Goal and non-goals
 
@@ -129,6 +129,8 @@ Tests first in each step; a step is done when its new tests failed before the ch
     releases. Their behaviour is covered by the unit tests only.
   - The repository has no changelog directory, so no changelog fragment was written.
   - No reviewer subagent was available in this session.
+- 2027-01-02, review: `line_tag` and the platform hashes were run against live releases: nginx 1.30 gives `release-1.30.9`, line 1.3 is refused,
+  traefik 3 gives `v3.8.3`, and both xpipe 25.6 tarballs give their hash from `sha256sums.txt`.
 
 ## 10. Open questions
 
