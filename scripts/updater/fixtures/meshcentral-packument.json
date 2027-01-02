@@ -1,0 +1,27 @@
+{
+  "name": "meshcentral",
+  "dist-tags": {
+    "stable": "1.3.1",
+    "latest": "1.3.3"
+  },
+  "versions": {
+    "1.3.1": {
+      "name": "meshcentral",
+      "version": "1.3.1",
+      "dist": {
+        "shasum": "ce04bd23194cf9fc2f698c25be460629fef405fb",
+        "tarball": "https://registry.npmjs.org/meshcentral/-/meshcentral-1.3.1.tgz",
+        "integrity": "sha512-adf9wyq+78RK6HTRNlF0OO9sPs6dzDaYlScaHRqs2w8xefm/QmS/zdrwuV2UuWWiOqh1RWPxgGNVwF/qvjL0Xg=="
+      }
+    },
+    "1.3.3": {
+      "name": "meshcentral",
+      "version": "1.3.3",
+      "dist": {
+        "shasum": "815d3aecb0aa02ffd0a84e9c0a21b1665be15c85",
+        "tarball": "https://registry.npmjs.org/meshcentral/-/meshcentral-1.3.3.tgz",
+        "integrity": "sha512-ff29I9s1TXfmwSa1V7B78VxILxoyOWpzYPeSIQlDcop7bN/qZlH/MRYn2CvJynLwvJ9YfHg01fZA22z+/NjU/w=="
+      }
+    }
+  }
+}

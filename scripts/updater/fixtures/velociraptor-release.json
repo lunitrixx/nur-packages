@@ -1,0 +1,22 @@
+{
+  "tag_name": "v0.77.6",
+  "prerelease": false,
+  "draft": false,
+  "assets": [
+    {
+      "name": "velociraptor-v0.77.6-linux-amd64.gz",
+      "digest": "sha256:6ee4889530aa4fff2d333e6908d0fa67b72c40f6a95782d4d7721dd25c3fea49",
+      "browser_download_url": "https://github.com/Velocidex/velociraptor/releases/download/v0.77.6/velociraptor-v0.77.6-linux-amd64.gz"
+    },
+    {
+      "name": "velociraptor-v0.77.6-linux-amd64.sig",
+      "digest": "sha256:89188b50df11b5ec3258f86016b4b748cbe6719779b2455eddc48cdc07363cfc",
+      "browser_download_url": "https://github.com/Velocidex/velociraptor/releases/download/v0.77.6/velociraptor-v0.77.6-linux-amd64.sig"
+    },
+    {
+      "name": "velociraptor-v0.77.6-linux-arm64.gz",
+      "digest": "sha256:2249b5313b2f945465ce459159181d08839f760baa26f87900c79cb56b7744c2",
+      "browser_download_url": "https://github.com/Velocidex/velociraptor/releases/download/v0.77.6/velociraptor-v0.77.6-linux-arm64.gz"
+    }
+  ]
+}
