@@ -1,0 +1,13 @@
+{
+  "version": "2.15.4",
+  "source": {
+    "type": "github-release",
+    "owner": "nats-io",
+    "repo": "nats-server",
+    "tagPrefix": "v",
+    "hash": "sha256-SU1qi6/xgWCyhE07tRhfkYzdXMGxtEVV7r2aCoZ6dW8="
+  },
+  "dependencyHashes": {
+    "goModules": "sha256-yqMaVFTmQmBqjMzCtGlfNR9phjdhLSyzm37uAwfX5so="
+  }
+}
