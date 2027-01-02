@@ -8,6 +8,7 @@
   crowdsec = pkgs.callPackage ./pkgs/crowdsec { };
   fontbase = pkgs.callPackage ./pkgs/fontbase { };
   hadolint = pkgs.callPackage ./pkgs/hadolint { };
+  mimir = pkgs.callPackage ./pkgs/mimir { };
   muscriptor = pkgs.callPackage ./pkgs/muscriptor { };
   nats-server = pkgs.callPackage ./pkgs/nats-server { };
   php85 = pkgs.callPackage ./pkgs/php85 { };

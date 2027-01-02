@@ -1,0 +1,11 @@
+{
+  "version": "3.2.8",
+  "source": {
+    "type": "github-release",
+    "owner": "grafana",
+    "repo": "mimir",
+    "line": "3.2",
+    "tagPrefix": "mimir-",
+    "hash": "sha256-eHP+WIghl67E5AdsTVtk81tgCBUE9Kl+h9ZnH+LtiWk="
+  }
+}
